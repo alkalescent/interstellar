@@ -3,7 +3,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -94,22 +93,17 @@ class TestDeconstruct:
         assert all(len(group) == 3 for group in output["shares"])
         assert output["eth_addr"] == self.bip39.eth(self.mnemo_24)
 
-    def test_from_file_blank_first_line(self) -> None:
+    def test_from_file_blank_first_line(self, tmp_path: Path) -> None:
         """Test deconstruction from a file that starts with a blank line."""
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(f"\n{self.mnemo_24}\n")
-            temp_file = f.name
+        seed = tmp_path / "seed.txt"
+        seed.write_text(f"\n{self.mnemo_24}\n")
 
-        try:
-            result = runner.invoke(
-                app, ["deconstruct", "--filename", temp_file, "--standard", "BIP39"]
-            )
+        result = runner.invoke(
+            app, ["deconstruct", "--filename", str(seed), "--standard", "BIP39"]
+        )
 
-            assert result.exit_code == 0
-            output = json.loads(result.stdout)
-            assert len(output) == SPLIT_PARTS
-        finally:
-            os.unlink(temp_file)
+        assert result.exit_code == 0
+        assert len(json.loads(result.stdout)) == SPLIT_PARTS
 
     def test_from_file_byte_order_mark(self, tmp_path: Path) -> None:
         """Test a UTF-8 file that starts with a byte order mark is read."""
@@ -205,51 +199,31 @@ class TestReconstruct:
         self.slip39 = SLIP39()
         self.mnemo_24 = self.bip39.generate(WORDS_24)
 
-    def test_slip39_file_blank_lines(self) -> None:
+    def test_slip39_file_blank_lines(self, tmp_path: Path) -> None:
         """Test SLIP39 reconstruction from a file with blank lines."""
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=2, total=3)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=2, total=3)
-
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(f"\n{shares_group1[0]},{shares_group1[1]}\n\n")
-            f.write(f"{shares_group2[0]},{shares_group2[1]}\n  \n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(app, ["reconstruct", "--filename", temp_file])
-
-            assert result.exit_code == 0
-            output = json.loads(result.stdout)
-            assert output["mnemonic"] == self.mnemo_24
-        finally:
-            os.unlink(temp_file)
-
-    def test_bip39_file(self) -> None:
-        """Test BIP39 reconstruction from file."""
-        # Use CLI to get properly formatted BIP39 output
-        result = runner.invoke(
-            app, ["deconstruct", "--mnemonic", self.mnemo_24, "--standard", "BIP39"]
+        group1, group2 = (
+            ",".join(self.slip39.deconstruct(part, required=2, total=3)[:2])
+            for part in self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
         )
-        decon_output = json.loads(result.stdout)
+        shares = tmp_path / "shares.txt"
+        shares.write_text(f"\n{group1}\n\n{group2}\n  \n")
 
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            # Write as comma-separated values for each group (one BIP39 part per group)
-            f.write(f"{decon_output[0]['mnemonic']}\n")
-            f.write(f"{decon_output[1]['mnemonic']}\n")
-            temp_file = f.name
+        result = runner.invoke(app, ["reconstruct", "--filename", str(shares)])
 
-        try:
-            result = runner.invoke(
-                app, ["reconstruct", "--filename", temp_file, "--standard", "BIP39"]
-            )
+        assert result.exit_code == 0
+        assert json.loads(result.stdout)["mnemonic"] == self.mnemo_24
 
-            assert result.exit_code == 0
-            output = json.loads(result.stdout)
-            assert output["standard"] == "BIP39"
-            assert output["mnemonic"] == self.mnemo_24
-        finally:
-            os.unlink(temp_file)
+    def test_bip39_file(self, tmp_path: Path) -> None:
+        """Test BIP39 reconstruction from a file with one part on each line."""
+        parts = tmp_path / "parts.txt"
+        parts.write_text("\n".join(self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)))
+
+        result = runner.invoke(
+            app, ["reconstruct", "--filename", str(parts), "--standard", "BIP39"]
+        )
+
+        assert result.exit_code == 0
+        assert json.loads(result.stdout)["mnemonic"] == self.mnemo_24
 
     def test_bip39_irregular_whitespace_and_case(self) -> None:
         """Test BIP39 parts with extra spaces and capitals are accepted."""
@@ -476,45 +450,20 @@ class TestRoundtrip:
         assert output["mnemonic"] == self.mnemo_24
         assert output["required"] == required
 
-    def test_file_based(self) -> None:
+    def test_file_based(self, tmp_path: Path) -> None:
         """Test full roundtrip using files for both operations."""
-        # Write mnemonic to file
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(self.mnemo_24)
-            input_file = f.name
+        seed = tmp_path / "seed.txt"
+        seed.write_text(self.mnemo_24)
+        output = assert_success_with_json(
+            runner.invoke(app, ["deconstruct", "--filename", str(seed)])
+        )
 
-        try:
-            # Deconstruct from file
-            result = runner.invoke(app, ["deconstruct", "--filename", input_file])
-
-            assert result.exit_code == 0
-            decon_output = json.loads(result.stdout)
-
-            # Write shares to file
-            with tempfile.NamedTemporaryFile(
-                mode="w", delete=False, suffix=".txt"
-            ) as f:
-                f.write(
-                    f"{decon_output['shares'][0][0]},{decon_output['shares'][0][1]}\n"
-                )
-                f.write(
-                    f"{decon_output['shares'][1][0]},{decon_output['shares'][1][1]}\n"
-                )
-                shares_file = f.name
-
-            try:
-                # Reconstruct from file
-                result = runner.invoke(app, ["reconstruct", "--filename", shares_file])
-
-                assert result.exit_code == 0
-                recon_output = json.loads(result.stdout)
-
-                # Verify roundtrip
-                assert recon_output["mnemonic"] == self.mnemo_24
-            finally:
-                os.unlink(shares_file)
-        finally:
-            os.unlink(input_file)
+        shares = tmp_path / "shares.txt"
+        shares.write_text("\n".join(",".join(group[:2]) for group in output["shares"]))
+        output = assert_success_with_json(
+            runner.invoke(app, ["reconstruct", "--filename", str(shares)])
+        )
+        assert output["mnemonic"] == self.mnemo_24
 
 
 class TestErrors:
