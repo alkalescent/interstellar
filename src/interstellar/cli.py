@@ -96,12 +96,13 @@ cli = CLI()
 version_help = "Show the installed version."
 
 
-def _convert_digits_to_words(digit_string: str, standard: str) -> str:
+def _convert_digits_to_words(digit_string: str, standard: str, place: str) -> str:
     """Convert space-separated 1-indexed digits to words.
 
     Args:
         digit_string: Space-separated digit indices (1-indexed).
         standard: Standard name for error messages ('BIP39' or 'SLIP39').
+        place: Which share or part this is, for error messages.
 
     Returns:
         Space-separated words.
@@ -110,20 +111,17 @@ def _convert_digits_to_words(digit_string: str, standard: str) -> str:
         typer.BadParameter: If any index is out of valid range.
     """
     wordlist = cli.slip39.words if standard.upper() == "SLIP39" else cli.bip39.words
-    max_index = len(wordlist)
+    by_index = {str(index): word for index, word in enumerate(wordlist, start=1)}
     words = []
-    for idx in digit_string.split():
-        try:
-            idx_int = int(idx)
-        except ValueError:
+    for position, index in enumerate(digit_string.split(), start=1):
+        word = by_index.get(index.lstrip("0"))
+        if word is None:
+            # Not the index itself: a mistyped one is close to a secret one
             raise typer.BadParameter(
-                f"Invalid {standard} digit: '{idx}'. Must be an integer."
-            ) from None
-        if not (1 <= idx_int <= max_index):
-            raise typer.BadParameter(
-                f"Invalid {standard} word index: {idx}. Must be 1-{max_index}."
+                f"Invalid {standard} digit at {place}, word {position}. "
+                f"Must be an integer from 1 to {len(wordlist)}."
             )
-        words.append(wordlist[idx_int - 1])
+        words.append(word)
     return " ".join(words)
 
 
@@ -326,7 +324,12 @@ def reconstruct(
     if standard.upper() == "SLIP39":
         for gidx, group in enumerate(share_groups):
             if digits:
-                group = [_convert_digits_to_words(member, "SLIP39") for member in group]
+                group = [
+                    _convert_digits_to_words(
+                        member, "SLIP39", f"group {gidx + 1}, share {midx + 1}"
+                    )
+                    for midx, member in enumerate(group)
+                ]
 
             try:
                 required = cli.slip39.get_required(group[0])
@@ -343,8 +346,8 @@ def reconstruct(
         if digits:
             # Convert 1-indexed digits back to words
             reconstructed_parts = [
-                _convert_digits_to_words(share, "BIP39")
-                for share in reconstructed_parts
+                _convert_digits_to_words(part, "BIP39", f"part {pidx + 1}")
+                for pidx, part in enumerate(reconstructed_parts)
             ]
     try:
         reconstructed = cli.bip39.reconstruct(reconstructed_parts)

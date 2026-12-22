@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import pytest
 from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
 from packaging.version import parse as parse_version
 from typer.testing import CliRunner
@@ -535,129 +536,36 @@ class TestReconstruct:
 
         assert result.exit_code != 0
 
-    def test_slip39_digits_zero_index(self) -> None:
-        """Test reconstruction fails with zero index for SLIP39."""
-        # Create fake shares with index 0 (invalid for 1-indexed wordlist)
-        invalid_shares = "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
+    @pytest.mark.parametrize(
+        ("standard", "limit", "place"),
+        [("SLIP39", 1024, "group 1, share 2"), ("BIP39", 2048, "part 2")],
+    )
+    def test_invalid_digit(self, standard: str, limit: int, place: str) -> None:
+        """Test an invalid digit is refused by its place, without echoing it."""
+        for typo in ("0", str(limit + 1), "abc", "1_2", "+3", "\u0663"):
+            args = ["reconstruct", "--digits", "--standard", standard]
+            result = runner.invoke(app, [*args, "--shares", f"1 2 3,1 {typo} 3"])
+
+            assert result.exit_code == 2
+            output = plain_output(result)
+            assert (
+                f"Invalid {standard} digit at {place}, word 2. "
+                f"Must be an integer from 1 to {limit}." in output
+            )
+            assert typo == "0" or typo not in output
+
+    def test_digits_with_leading_zeros(self) -> None:
+        """Test digits padded to one width, as stamped on a plate, are read."""
+        part = self.bip39.generate(12)
+        padded = " ".join(f"{self.bip39.map[word]:04}" for word in part.split())
 
         result = runner.invoke(
-            app, ["reconstruct", "--shares", invalid_shares, "--digits"]
+            app,
+            ["reconstruct", "--digits", "--standard", "BIP39", "--shares", padded],
         )
 
-        assert result.exit_code != 0
-        assert "Invalid SLIP39 word index: 0" in str(
-            result.output
-        ) or "Invalid SLIP39 word index: 0" in str(result.exception)
-
-    def test_slip39_digits_out_of_bounds(self) -> None:
-        """Test reconstruction fails with out-of-bounds index for SLIP39."""
-        # SLIP39 wordlist is 1-1024, so 1025 is out of bounds
-        invalid_shares = "1025 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
-
-        result = runner.invoke(
-            app, ["reconstruct", "--shares", invalid_shares, "--digits"]
-        )
-
-        assert result.exit_code != 0
-        assert "Invalid SLIP39 word index: 1025" in str(
-            result.output
-        ) or "Invalid SLIP39 word index: 1025" in str(result.exception)
-
-    def test_bip39_digits_zero_index(self) -> None:
-        """Test reconstruction fails with zero index for BIP39."""
-        # Create fake BIP39 parts with index 0 (invalid)
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write("0 1 2 3 4 5 6 7 8 9 10 11\n")
-            f.write("1 2 3 4 5 6 7 8 9 10 11 12\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app,
-                [
-                    "reconstruct",
-                    "--filename",
-                    temp_file,
-                    "--standard",
-                    "BIP39",
-                    "--digits",
-                ],
-            )
-
-            assert result.exit_code != 0
-            assert "Invalid BIP39 word index: 0" in str(
-                result.output
-            ) or "Invalid BIP39 word index: 0" in str(result.exception)
-        finally:
-            os.unlink(temp_file)
-
-    def test_bip39_digits_out_of_bounds(self) -> None:
-        """Test reconstruction fails with out-of-bounds index for BIP39."""
-        # BIP39 wordlist is 1-2048, so 2049 is out of bounds
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write("2049 1 2 3 4 5 6 7 8 9 10 11\n")
-            f.write("1 2 3 4 5 6 7 8 9 10 11 12\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app,
-                [
-                    "reconstruct",
-                    "--filename",
-                    temp_file,
-                    "--standard",
-                    "BIP39",
-                    "--digits",
-                ],
-            )
-
-            assert result.exit_code != 0
-            assert "Invalid BIP39 word index: 2049" in str(
-                result.output
-            ) or "Invalid BIP39 word index: 2049" in str(result.exception)
-        finally:
-            os.unlink(temp_file)
-
-    def test_slip39_digits_invalid_non_integer(self) -> None:
-        """Test reconstruction fails with non-integer string for SLIP39."""
-        invalid_shares = "1 2 3 abc 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
-
-        result = runner.invoke(
-            app, ["reconstruct", "--shares", invalid_shares, "--digits"]
-        )
-
-        assert result.exit_code != 0
-        assert "Invalid SLIP39 digit: 'abc'" in str(
-            result.output
-        ) or "Invalid SLIP39 digit: 'abc'" in str(result.exception)
-
-    def test_bip39_digits_invalid_non_integer(self) -> None:
-        """Test reconstruction fails with non-integer string for BIP39."""
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write("1 2 3 xyz 5 6 7 8 9 10 11 12\n")
-            f.write("1 2 3 4 5 6 7 8 9 10 11 12\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app,
-                [
-                    "reconstruct",
-                    "--filename",
-                    temp_file,
-                    "--standard",
-                    "BIP39",
-                    "--digits",
-                ],
-            )
-
-            assert result.exit_code != 0
-            assert "Invalid BIP39 digit: 'xyz'" in str(
-                result.output
-            ) or "Invalid BIP39 digit: 'xyz'" in str(result.exception)
-        finally:
-            os.unlink(temp_file)
+        assert result.exit_code == 0
+        assert json.loads(result.stdout)["mnemonic"] == part
 
 
 class TestRoundtrip:
