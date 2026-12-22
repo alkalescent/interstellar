@@ -21,7 +21,6 @@ jobs:
     permissions:
       contents: write  # Needed to push the version tag
     outputs:
-      new_version: ${{ steps.version.outputs.new_tag }}
       tag_name: ${{ steps.version.outputs.new_tag }}
       pypi_version: ${{ steps.set-version.outputs.pypi_version }}
     
@@ -147,7 +146,6 @@ jobs:
     - name: Build onefile binary
       env:
         MODE: onefile
-        CI: true
       run: make build
       shell: bash
     
@@ -198,7 +196,6 @@ jobs:
     - name: Build standalone distribution
       env:
         MODE: standalone
-        CI: true
       run: make build
       shell: bash
     
@@ -266,7 +263,7 @@ jobs:
           Verify a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> -R ${{ github.repository }}`.
         generate_release_notes: true
         draft: false
-        prerelease: ${{ contains(needs.version.outputs.new_version, 'alpha') || contains(needs.version.outputs.new_version, 'beta') || contains(needs.version.outputs.new_version, 'rc') }}
+        prerelease: false
 
   smoke-pypi:
     name: Smoke PyPI
