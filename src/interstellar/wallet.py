@@ -1,7 +1,7 @@
 """Ethereum address derivation from a BIP39 mnemonic.
 
-Implements the standard path in pure Python so address derivation needs no
-compiled dependency:
+Implements the standard path in pure Python so the package has no compiled
+dependency:
 
 * secp256k1 point arithmetic (SEC 2 domain parameters)
 * BIP32 hierarchical key derivation

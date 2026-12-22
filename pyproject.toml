@@ -23,7 +23,10 @@ classifiers = [
 dependencies = [
     "mnemonic>=0.21",
     "shamir-mnemonic>=0.3.0",
-    "typer>=0.20.1",
+    # typer 0.29 requires pydantic, whose core is a compiled library. With an
+    # earlier typer, every package installed at runtime is pure Python
+    # (tests/test_lock.py).
+    "typer>=0.20.1,<0.29",
 ]
 
 [project.urls]
