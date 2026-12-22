@@ -451,6 +451,36 @@ class TestReconstruct:
         assert output["mnemonic"] == self.mnemo_24
         assert output["eth_addr"] == address
 
+    def test_warns_without_address(self) -> None:
+        """Test an unchecked join warns on stderr and leaves stdout as JSON.
+
+        The first group alone recovers a valid 12-word mnemonic, so a join
+        with the second group left out needs the warning too.
+        """
+        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
+        groups = [
+            ",".join(self.slip39.deconstruct(part, required=2, total=3)[:2])
+            for part in bip_parts
+        ]
+
+        for shares, recovered in (
+            (";".join(groups), self.mnemo_24),
+            (groups[0], bip_parts[0]),
+        ):
+            args = ["reconstruct", "--shares", shares]
+            result = runner.invoke(app, args)
+
+            assert result.exit_code == 0
+            assert "Warning: no --address given" in result.stderr
+            assert recovered not in result.stderr
+            assert json.loads(result.stdout)["mnemonic"] == recovered
+
+            address = self.bip39.eth(recovered)
+            result = runner.invoke(app, [*args, "--address", address])
+
+            assert result.exit_code == 0
+            assert result.stderr == ""
+
     def test_address_mismatch_swapped_groups(self) -> None:
         """Test --address fails when the groups are swapped."""
         bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)

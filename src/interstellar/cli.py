@@ -353,12 +353,21 @@ def reconstruct(
             "The parts do not form a BIP39 mnemonic: "
             "check each word and the number of parts"
         ) from None
-    # Swapped groups or parts still give a valid mnemonic, of another wallet
+    # A split drops the mnemonic's own checksum, so only the address can show
+    # that groups or parts are missing or swapped
     eth_addr = cli.bip39.eth(reconstructed)
     if address and address.lower() != eth_addr.lower():
         raise typer.BadParameter(
-            "The recovered mnemonic does not derive --address. "
-            "Check that the groups or parts are in their original order."
+            "The recovered mnemonic does not derive --address. Check that every "
+            "group or part is here and in its original order, and that the "
+            "address was derived without a passphrase."
+        )
+    if not address:
+        typer.echo(
+            "Warning: no --address given. A missing or swapped group, or a "
+            "mistyped BIP39 part, can still give a valid mnemonic of another "
+            "wallet. Compare eth_addr with your record.",
+            err=True,
         )
     output = {
         "standard": "BIP39",
