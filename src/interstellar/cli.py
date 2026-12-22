@@ -125,6 +125,25 @@ def _convert_digits_to_words(digit_string: str, standard: str, place: str) -> st
     return " ".join(words)
 
 
+def _refuse_extra_args(ctx: typer.Context) -> None:
+    """Refuse words that belong to no option, and do not repeat them.
+
+    Without this, Click's own error prints them all, and they are the rest of
+    a mnemonic or share that was given without quotes.
+
+    Args:
+        ctx: Context of a command that lets extra arguments through.
+
+    Raises:
+        typer.BadParameter: If there are such words.
+    """
+    if ctx.args:
+        raise typer.BadParameter(
+            "Put quotes around the whole value of --mnemonic or --shares. "
+            "The command takes no words outside its options."
+        )
+
+
 @app.callback()
 def main(
     show_version: Annotated[
@@ -142,9 +161,11 @@ def main(
 
 
 @app.command(
-    help="Split a BIP39 mnemonic into parts or SLIP39 shares for secure backup."
+    help="Split a BIP39 mnemonic into parts or SLIP39 shares for secure backup.",
+    context_settings={"allow_extra_args": True},
 )
 def deconstruct(
+    ctx: typer.Context,
     mnemonic: Annotated[
         str,
         typer.Option(
@@ -187,6 +208,7 @@ def deconstruct(
     ] = False,
 ) -> None:
     """Split a BIP39 mnemonic into parts or SLIP39 shares."""
+    _refuse_extra_args(ctx)
     cli.enforce_standard(standard)
     if standard.upper() == "SLIP39" and not (
         required == total == 1 or 2 <= required <= total <= MAX_SHARE_COUNT
@@ -262,8 +284,12 @@ def deconstruct(
         typer.echo(json.dumps(output))
 
 
-@app.command(help="Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts.")
+@app.command(
+    help="Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts.",
+    context_settings={"allow_extra_args": True},
+)
 def reconstruct(
+    ctx: typer.Context,
     shares: Annotated[
         str,
         typer.Option(
@@ -303,6 +329,7 @@ def reconstruct(
     ] = "",
 ) -> None:
     """Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts."""
+    _refuse_extra_args(ctx)
     cli.enforce_standard(standard)
     share_groups = cli.parse_2D_list(shares)
     if not share_groups and filename:

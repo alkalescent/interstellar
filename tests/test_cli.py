@@ -512,6 +512,22 @@ class TestErrors:
         # A local's value prints cut to 80 characters, so check the start
         assert " ".join(self.mnemo_24.split()[:3]) not in result.stderr
 
+    @pytest.mark.parametrize(
+        ("command", "option"),
+        [("deconstruct", "--mnemonic"), ("reconstruct", "--shares")],
+    )
+    def test_missing_quotes(self, command: str, option: str) -> None:
+        """Test words outside an option are refused without repeating them."""
+        words = self.mnemo_24.split()
+
+        for args in ([option, *words], words):
+            result = runner.invoke(app, [command, *args])
+
+            assert result.exit_code == 2
+            output = plain_output(result)
+            assert "Put quotes around the whole value" in output
+            assert " ".join(words[1:4]) not in output
+
     def test_invalid_thresholds(self) -> None:
         """Test thresholds SLIP39 cannot split fail before splitting."""
         for required, total in (("3", "2"), ("0", "3"), ("1", "3"), ("2", "17")):
