@@ -238,7 +238,7 @@ jobs:
         curl -fsSL --retry 3 -o "$WHEEL" "$URL"
         echo "$SHA256  $WHEEL" | sha256sum -c -
         pip install --no-deps --no-index --find-links "$DIST" "${NAME}==${VERSION}"
-    
+
     - name: Run smoke tests
       env:
         EXPECTED_VERSION: v${{ needs.version.outputs.pypi_version }}

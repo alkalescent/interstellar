@@ -258,12 +258,10 @@ jobs:
         body: |
           ## 📦 Binary Options
           
-          | Variant | Description | Startup Time |
-          |---------|-------------|--------------|
-          | **Portable** (`*-portable`) | Single file, no installation needed | ~10 sec |
-          | **Fast** (`*-fast.tar.gz`) | Optimized for speed, extract and run | ~1 sec |
-          
-          Choose **Portable** for convenience, **Fast** for performance.
+          | Variant | Description |
+          |---------|-------------|
+          | **Portable** (`*-portable`, `.exe` on Windows) | Single file that unpacks itself to a temporary folder at each start |
+          | **Fast** (`*-fast.tar.gz`) | Folder that starts without unpacking: extract it and run `cli.dist/${{ github.event.repository.name }}` |
           
           Verify a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> -R ${{ github.repository }}`.
         generate_release_notes: true
@@ -489,14 +487,12 @@ jobs:
     timeout-minutes: 30
     
     steps:
-    - name: Tap and install formula
-      run: |
-        brew tap ${{ github.repository_owner }}/tap
-        brew trust ${{ github.repository_owner }}/tap
-        brew install ${{ github.event.repository.name }}
+    # The README's command: it adds the tap, and trusts only this formula
+    - name: Install formula
+      run: brew install ${{ github.repository_owner }}/tap/${{ github.event.repository.name }}
     
     - name: Run formula test
-      run: brew test ${{ github.event.repository.name }}
+      run: brew test ${{ github.repository_owner }}/tap/${{ github.event.repository.name }}
     
     - name: Verify CLI works
       run: |
