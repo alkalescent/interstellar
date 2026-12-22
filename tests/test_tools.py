@@ -54,6 +54,12 @@ class TestBIP39:
         with pytest.raises(ValueError):
             self.bip39.deconstruct(mnemo, split=SPLIT_PARTS)
 
+    @pytest.mark.parametrize("split", [0, -1, 3])
+    def test_invalid_split(self, split: int) -> None:
+        """Test a split that is not a positive divisor raises ValueError."""
+        with pytest.raises(ValueError, match="Invalid BIP39 entropy split"):
+            self.bip39.deconstruct(self.bip39.generate(WORDS_24), split=split)
+
     def test_invalid_mnemo(self) -> None:
         """Test that invalid mnemonic raises error on deconstruct."""
         invalid_mnemo = "invalid mnemonic phrase here test fail bad"
