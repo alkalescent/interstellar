@@ -20,6 +20,20 @@ import sys
 import tomllib
 from pathlib import Path
 
+# Two shares of the 2-of-3 set in tests/test_compat.py, which an earlier
+# implementation made, with the mnemonic and address they recover.
+FROZEN_SHARES = (
+    "activity scared academic acid agree dough together drug venture envy "
+    "evaluate news artwork exceed mountain mixture speak armed withdraw pharmacy",
+    "activity scared academic agency discuss juice memory lungs segment brave "
+    "network domestic very actress density speak enlarge fancy research language",
+)
+FROZEN_MNEMONIC = (
+    "abandon abandon abandon abandon abandon abandon abandon abandon "
+    "abandon abandon abandon about"
+)
+FROZEN_ADDRESS = "0x9858EfFD232B4033E47d90003D41EC34EcaEda94"
+
 
 def run(cmd: list[str]) -> subprocess.CompletedProcess:
     """Run a command and return the completed process. Raises on error."""
@@ -149,6 +163,21 @@ def test_roundtrip(cmd: list[str]) -> None:
         os.unlink(temp_file)
 
 
+def test_frozen_shares(cmd: list[str]) -> None:
+    """Test shares from an earlier release recover the same wallet.
+
+    The roundtrip above splits and combines with one command, so it would
+    pass in a binary that no longer reads the shares users already hold.
+    """
+    import json
+
+    result = run([*cmd, "reconstruct", "--shares", ",".join(FROZEN_SHARES)])
+    output = json.loads(result.stdout)
+    assert output["mnemonic"] == FROZEN_MNEMONIC, "frozen shares should recover"
+    assert output["eth_addr"] == FROZEN_ADDRESS, "frozen shares should give the wallet"
+    print("[+] frozen shares: SLIP39 -> BIP39")
+
+
 def test_short_flags(cmd: list[str]) -> None:
     """Test the -m short flag works.
 
@@ -184,6 +213,7 @@ def main() -> None:
         test_version(cmd)
         test_help(cmd)
         test_roundtrip(cmd)
+        test_frozen_shares(cmd)
         test_short_flags(cmd)
         print("All smoke tests passed!")
     except (subprocess.CalledProcessError, AssertionError) as e:
