@@ -25,13 +25,24 @@ class CLI:
 
         Returns:
             2D list of mnemonic parts, one row per line, skipping blank lines.
+
+        Raises:
+            typer.BadParameter: If the file is missing or is not UTF-8 text.
         """
-        with open(filename) as f:
-            return [
-                [subline.strip() for subline in line.strip().split(",")]
-                for line in f.readlines()
-                if line.strip()
-            ]
+        try:
+            with open(filename, encoding="utf-8-sig") as f:
+                lines = f.readlines()
+        except FileNotFoundError:
+            raise typer.BadParameter(f"File not found: {filename}") from None
+        except (OSError, UnicodeDecodeError):
+            raise typer.BadParameter(
+                f"Cannot read a UTF-8 text file at {filename}"
+            ) from None
+        return [
+            [subline.strip() for subline in line.strip().split(",")]
+            for line in lines
+            if line.strip()
+        ]
 
     def normalize(self, mnemonic: str) -> str:
         """Collapse whitespace and lowercase a mnemonic.
@@ -187,10 +198,7 @@ def deconstruct(
             f"2 <= M <= N <= {MAX_SHARE_COUNT}"
         )
     if not mnemonic and filename:
-        try:
-            mnemos = [part for row in cli.get_mnemos(filename) for part in row]
-        except FileNotFoundError:
-            raise typer.BadParameter(f"File not found: {filename}") from None
+        mnemos = [part for row in cli.get_mnemos(filename) for part in row]
         # Part of a longer mnemonic can be a valid mnemonic of another wallet,
         # so refuse the file over guessing which of its words belong together
         if len(mnemos) > 1:
@@ -300,10 +308,7 @@ def reconstruct(
     cli.enforce_standard(standard)
     share_groups = cli.parse_2D_list(shares)
     if not share_groups and filename:
-        try:
-            share_groups = cli.get_mnemos(filename)
-        except FileNotFoundError:
-            raise typer.BadParameter(f"File not found: {filename}") from None
+        share_groups = cli.get_mnemos(filename)
     elif not share_groups:
         share_groups = cli.parse_2D_list(
             typer.prompt(

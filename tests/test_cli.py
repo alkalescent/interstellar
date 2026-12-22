@@ -179,6 +179,18 @@ class TestDeconstruct:
         finally:
             os.unlink(temp_file)
 
+    def test_from_file_byte_order_mark(self, tmp_path: Path) -> None:
+        """Test a UTF-8 file that starts with a byte order mark is read."""
+        seed = tmp_path / "seed.txt"
+        seed.write_text(self.mnemo_24, encoding="utf-8-sig")
+
+        result = runner.invoke(
+            app, ["deconstruct", "--filename", str(seed), "--standard", "BIP39"]
+        )
+
+        assert result.exit_code == 0
+        assert len(json.loads(result.stdout)) == SPLIT_PARTS
+
     def test_from_file_refuses_partial_reads(self, tmp_path: Path) -> None:
         """Test a file is refused unless it is one mnemonic on one line.
 
@@ -1072,6 +1084,24 @@ class TestErrors:
             assert result.exit_code == 2
             assert "--required and --total must be" in plain_output(result)
             assert self.mnemo_24 not in plain_output(result)
+
+    def test_unreadable_files(self, tmp_path: Path) -> None:
+        """Test a file that is not UTF-8 text is refused by both commands."""
+        utf_16 = tmp_path / "utf-16.txt"
+        utf_16.write_text(self.mnemo_24, encoding="utf-16")
+
+        for command in ("deconstruct", "reconstruct"):
+            for path in (utf_16, tmp_path):
+                result = runner.invoke(app, [command, "--filename", str(path)])
+
+                assert result.exit_code == 2
+                assert "Cannot read a UTF-8 text file" in plain_output(result)
+
+            missing = str(tmp_path / "missing.txt")
+            result = runner.invoke(app, [command, "--filename", missing])
+
+            assert result.exit_code == 2
+            assert "File not found" in plain_output(result)
 
     def test_invalid_mnemonic(self) -> None:
         """Test a mnemonic with a bad checksum fails without echoing it."""
