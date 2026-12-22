@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 from conftest import SPLIT_PARTS, WORDS_24
 from mnemonic import Mnemonic
-from packaging.version import parse as parse_version
 from shamir_mnemonic import generate_mnemonics
 from typer.testing import CliRunner
 
@@ -34,17 +33,6 @@ def assert_success_with_json(result: Any) -> Any:
 
 class TestVersion:
     """Test the version CLI command."""
-
-    def test_version(self) -> None:
-        """Test version command returns a valid version string."""
-        result = runner.invoke(app, ["version"])
-        assert result.exit_code == 0
-        version_str = result.stdout.strip()
-        assert version_str  # Not empty
-        assert version_str.startswith("v"), "Version should start with 'v'"
-        # Strip 'v' prefix and validate it's a proper PEP 440 version string
-        parsed = parse_version(version_str.removeprefix("v"))
-        assert parsed.release, "Version must have at least one release segment"
 
     def test_version_matches_package(self) -> None:
         """Test version prints the package version from the version file."""

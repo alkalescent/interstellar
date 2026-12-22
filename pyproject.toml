@@ -48,7 +48,7 @@ packages = ["src/interstellar"]
 interstellar = "interstellar.cli:app"
 
 [dependency-groups]
-dev = ["pytest", "pytest-xdist", "pytest-cov", "nuitka[onefile]", "ordered-set", "ruff", "packaging", "qrcode[pil]", "ty"]
+dev = ["pytest", "pytest-xdist", "pytest-cov", "nuitka[onefile]", "ordered-set", "ruff", "qrcode[pil]", "ty"]
 
 [tool.pytest.ini_options]
 addopts = "-n auto"
