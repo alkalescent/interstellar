@@ -88,10 +88,16 @@ Download from [GitHub Releases](https://github.com/alkalescent/interstellar/rele
 
 | Variant | Description | Startup | Format |
 |---------|-------------|---------|--------|
-| **Portable** | Single file, no installation needed | ~10 sec | `interstellar-{os}-portable` |
+| **Portable** | Single file, no installation needed | ~10 sec | `interstellar-{os}-portable` (`.exe` on Windows) |
 | **Fast** | Optimized for speed | ~1 sec | `interstellar-{os}-fast.tar.gz` |
 
 > **Note**: In the filenames and commands, replace `{os}` with your operating system (e.g., `linux`, `macos`). The examples below use `linux`. For Windows, you may need to use a tool like 7-Zip to extract `.tar.gz` archives.
+
+Check a download against the release's `SHA256SUMS` before you run it, or check its build attestation with the [GitHub CLI](https://cli.github.com/):
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify interstellar-linux-portable -R alkalescent/interstellar
+```
 
 For **Portable**, download and run directly:
 ```bash
@@ -292,7 +298,8 @@ interstellar deconstruct --filename seed.txt | jq -r '.shares'
 # Extract the reconstructed mnemonic
 interstellar reconstruct --filename shares.txt | jq -r '.mnemonic'
 
-# Save output to file (the prompt still shows in the terminal)
+# Save output to a file that only you can read (the prompt still shows in the terminal)
+umask 077
 interstellar deconstruct > output.json
 ```
 
@@ -316,10 +323,12 @@ uv run python -m pytest --cov --cov-report=term-missing --cov-fail-under=90
 - Never share your seed phrase or private keys
 - Store mnemonic backups securely in multiple physical locations
 - SLIP39 shares should be distributed to different secure locations
+- A 24-word mnemonic is split into two halves of 128 bits. Whoever holds a 12-word part, or enough shares of one group, knows that half, and only the other half still protects the wallet, as strongly as a 12-word mnemonic would
 - Use the digit format for metal plate backups or other durable storage
 - Always verify reconstructed mnemonics match the original, for example with `reconstruct --address`
 - Give mnemonics and shares at the prompt or with `--filename`: `--mnemonic` and `--shares` save them in shell history and show them in the process list
 - Passphrases are unsupported. SLIP39 shares made with a passphrase in another tool, such as a hardware wallet, recover to a different mnemonic here with no error, and `eth_addr` is always derived without a BIP39 passphrase
+- Shares made here hold the mnemonic's BIP39 entropy. A wallet that supports SLIP39, such as a hardware wallet, uses the secret in the shares [as its BIP32 seed](https://github.com/satoshilabs/slips/blob/master/slip-0039.md#specification-for-backing-up-bip-0032-hierarchical-deterministic-wallets), so these shares open a different, empty wallet there. Recover them with this tool and enter the mnemonic instead. Shares made by such a wallet recover here to the mnemonic of a different wallet with no error, even without a passphrase, so never replace them with that mnemonic
 - This tool is for educational and personal use only
 
 ## 🏗️ Architecture
@@ -350,6 +359,9 @@ The CLI consists of the following modules:
 5. To recover, need 2 shares from each group (4 shares total), in their original order
 
 ```bash
+# Let only you read the files made in this shell
+umask 077
+
 # Deconstruct (outputs JSON)
 interstellar deconstruct \
   --standard SLIP39 \
@@ -372,12 +384,12 @@ The [Cryptotag Odin 7](https://cryptotag.io/products/odin/) is a titanium hexago
 
 ### Overview
 
-A 24-word BIP39 seed is split into **2 wallet parts** (12 words each), and each part is converted to **3 SLIP39 shares** (20 words each). This creates **6 total shares** that fit perfectly on 6 Odin hexagons, with 1 test hexagon for verification.
+A 24-word BIP39 seed is split into **2 wallet parts** (12 words each), and each part is converted to **3 SLIP39 shares** (20 words each). This creates **6 total shares** that fit perfectly on 6 Odin hexagons, with 1 test hexagon for verification. Each part encodes half of the seed's entropy with a checksum of its own, so its words differ from the seed's.
 
 | Wallet Part | Shares | Hexagons |
 |-------------|--------|----------|
-| Wallet 1 (words 1-12) | Share 1, 2, 3 | Hexagons 1-3 |
-| Wallet 2 (words 13-24) | Share 1, 2, 3 | Hexagons 4-6 |
+| Wallet 1 (first half) | Share 1, 2, 3 | Hexagons 1-3 |
+| Wallet 2 (second half) | Share 1, 2, 3 | Hexagons 4-6 |
 | Test | For verification | Hexagon 7 |
 
 ### Store: Creating Shares with --digits
