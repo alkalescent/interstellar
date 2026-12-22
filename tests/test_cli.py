@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import re
@@ -5,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from conftest import SPLIT_PARTS, WORDS_24
@@ -12,6 +14,7 @@ from mnemonic import Mnemonic
 from shamir_mnemonic import generate_mnemonics
 from typer.testing import CliRunner
 
+import interstellar
 from interstellar.cli import app
 from interstellar.tools import BIP39, SLIP39
 
@@ -45,12 +48,6 @@ class TestVersion:
 
     def test_version_fallback_without_version_file(self) -> None:
         """Test version falls back to 0.0.0 when the version file is missing."""
-        import importlib
-        import sys
-        from unittest.mock import patch
-
-        import interstellar
-
         try:
             with patch.dict(sys.modules, {"interstellar._version": None}):
                 importlib.reload(interstellar)
