@@ -23,6 +23,17 @@ VECTORS = [
     ),
 ]
 
+# Digests of 0xa5 repeated, from OpenSSL's KECCAK-256. The lengths sit around
+# one and two blocks of 136 bytes, where the padding changes shape.
+BLOCK_EDGES = [
+    (135, "e9cd15a85e4b32b79132637b22775876cc597d8be1d19d8daf42a46d2233f0f7"),
+    (136, "520624732be0bc2eff4ca18c833d85f5783325cb37fc3d8ec1d385aa9a6fc7f8"),
+    (137, "171c6f03b55a0672ff99dbca84110b6bc3b8f75e1b31b5979cca100ba74f520a"),
+    (271, "8120ccd106d0d12b5194a16a9c8f833cebb26322399aee713544cd882f1314a6"),
+    (272, "af54f02f4ebd3bf890b8024b76e344c954d5dbe7d9d1efe16cd874072262d763"),
+    (273, "e422c5f6991cb0b921ae432fe997af30d59d03905c0db68fd8fe97cb0c32e56e"),
+]
+
 
 @pytest.mark.parametrize(("data", "expected"), VECTORS)
 def test_published_vectors(data: bytes, expected: str) -> None:
@@ -39,11 +50,10 @@ def test_not_nist_sha3() -> None:
     assert keccak256(b"") != hashlib.sha3_256(b"").digest()
 
 
-@pytest.mark.parametrize("size", [0, 1, 135, 136, 137, 271, 272, 273, 1000])
-def test_rate_boundaries(size: int) -> None:
-    """Test inputs around the 136-byte rate absorb correctly."""
-    digest = keccak256(b"\xa5" * size)
-    assert len(digest) == 32
+@pytest.mark.parametrize(("size", "expected"), BLOCK_EDGES)
+def test_block_edges(size: int, expected: str) -> None:
+    """Test inputs around the block size match another implementation."""
+    assert keccak256(b"\xa5" * size).hex() == expected
 
 
 def test_digest_length_and_determinism() -> None:

@@ -5,8 +5,8 @@ Ethereum uses original Keccak padding (0x01), not the NIST SHA-3 padding
 substituted here.
 
 Implemented in pure Python so the package has no compiled dependency. See
-``tests/test_keccak.py`` for the published test vectors this is checked
-against, plus a differential comparison with a reference implementation.
+``tests/test_keccak.py`` for the published test vectors and the OpenSSL
+digests this is checked against.
 """
 
 from __future__ import annotations
