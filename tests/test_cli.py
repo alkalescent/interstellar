@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
+from conftest import SPLIT_PARTS, WORDS_24
 from mnemonic import Mnemonic
 from packaging.version import parse as parse_version
 from shamir_mnemonic import generate_mnemonics
@@ -91,9 +91,9 @@ class TestDeconstruct:
         assert isinstance(output, list)
         assert len(output) == SPLIT_PARTS
         assert all(item["standard"] == "BIP39" for item in output)
-        assert all("mnemonic" in item for item in output)
-        for item in output:
-            assert_eth_addr(item.get("eth_addr"))
+        assert all(
+            item["eth_addr"] == self.bip39.eth(item["mnemonic"]) for item in output
+        )
 
     def test_slip39_default(self) -> None:
         """Test SLIP39 deconstruction with default 2-of-3."""
@@ -105,65 +105,6 @@ class TestDeconstruct:
         assert len(output["shares"]) == SPLIT_PARTS
         assert all(len(group) == 3 for group in output["shares"])
         assert output["eth_addr"] == self.bip39.eth(self.mnemo_24)
-
-    def test_slip39_3of5(self) -> None:
-        """Test SLIP39 deconstruction with custom 3-of-5."""
-        result = runner.invoke(
-            app,
-            [
-                "deconstruct",
-                "--mnemonic",
-                self.mnemo_24,
-                "--required",
-                "3",
-                "--total",
-                "5",
-            ],
-        )
-
-        assert result.exit_code == 0
-        output = json.loads(result.stdout)
-        assert output["standard"] == "SLIP39"
-        assert len(output["shares"]) == SPLIT_PARTS
-        assert all(len(group) == 5 for group in output["shares"])
-
-    def test_slip39_5of7(self) -> None:
-        """Test SLIP39 deconstruction with custom 5-of-7."""
-        result = runner.invoke(
-            app,
-            [
-                "deconstruct",
-                "--mnemonic",
-                self.mnemo_24,
-                "--required",
-                "5",
-                "--total",
-                "7",
-            ],
-        )
-
-        assert result.exit_code == 0
-        output = json.loads(result.stdout)
-        assert output["standard"] == "SLIP39"
-        assert len(output["shares"]) == SPLIT_PARTS
-        assert all(len(group) == 7 for group in output["shares"])
-
-    def test_from_file(self) -> None:
-        """Test deconstruction from file."""
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(self.mnemo_24)
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app, ["deconstruct", "--filename", temp_file, "--standard", "BIP39"]
-            )
-
-            assert result.exit_code == 0
-            output = json.loads(result.stdout)
-            assert len(output) == SPLIT_PARTS
-        finally:
-            os.unlink(temp_file)
 
     def test_from_file_blank_first_line(self) -> None:
         """Test deconstruction from a file that starts with a blank line."""
@@ -237,19 +178,6 @@ class TestDeconstruct:
         parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
         assert [item["mnemonic"] for item in output] == parts
 
-    def test_with_digits(self) -> None:
-        """Test deconstruction with digits output."""
-        result = runner.invoke(
-            app, ["deconstruct", "--mnemonic", self.mnemo_24, "--digits"]
-        )
-
-        assert result.exit_code == 0
-        output = json.loads(result.stdout)
-        assert output["digits"] is True
-        # Verify shares contain digits
-        first_share = output["shares"][0][0]
-        assert all(word.isdigit() or word == " " for word in first_share)
-
     def test_prompt(self) -> None:
         """Test the mnemonic is read at a hidden prompt when no option gives it."""
         result = runner.invoke(app, ["deconstruct"], input=f"{self.mnemo_24}\n")
@@ -289,32 +217,6 @@ class TestReconstruct:
         self.slip39 = SLIP39()
         self.mnemo_24 = self.bip39.generate(WORDS_24)
 
-    def test_slip39_file(self) -> None:
-        """Test SLIP39 reconstruction from file."""
-        # Create shares
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=2, total=3)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=2, total=3)
-
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(f"{shares_group1[0]},{shares_group1[1]}\n")
-            f.write(f"{shares_group2[0]},{shares_group2[1]}\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(app, ["reconstruct", "--filename", temp_file])
-
-            assert result.exit_code == 0
-            output = json.loads(result.stdout)
-            assert output["standard"] == "BIP39"
-            assert output["mnemonic"] == self.mnemo_24
-            assert output["required"] == 2
-            assert_eth_addr(output.get("eth_addr"))
-            # Note: total cannot be reliably inferred from shares (not encoded in SLIP39)
-            # It returns group_count which is 1 in our scheme
-        finally:
-            os.unlink(temp_file)
-
     def test_slip39_file_blank_lines(self) -> None:
         """Test SLIP39 reconstruction from a file with blank lines."""
         bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
@@ -334,22 +236,6 @@ class TestReconstruct:
             assert output["mnemonic"] == self.mnemo_24
         finally:
             os.unlink(temp_file)
-
-    def test_slip39_option(self) -> None:
-        """Test SLIP39 reconstruction from --shares option."""
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=2, total=3)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=2, total=3)
-
-        shares_str = f"{shares_group1[0]},{shares_group1[1]};{shares_group2[0]},{shares_group2[1]}"
-
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        output = json.loads(result.stdout)
-        assert output["standard"] == "BIP39"
-        assert output["mnemonic"] == self.mnemo_24
-        assert_eth_addr(output.get("eth_addr"))
 
     def test_bip39_file(self) -> None:
         """Test BIP39 reconstruction from file."""
@@ -390,40 +276,6 @@ class TestReconstruct:
         assert result.exit_code == 0
         output = json.loads(result.stdout)
         assert output["mnemonic"] == self.mnemo_24
-
-    def test_with_digits(self) -> None:
-        """Test reconstruction with digits input."""
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=2, total=3)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=2, total=3)
-
-        # Convert to digits
-        digit_shares_g1 = [
-            " ".join(str(self.slip39.map[word]) for word in share.split())
-            for share in shares_group1[:2]
-        ]
-        digit_shares_g2 = [
-            " ".join(str(self.slip39.map[word]) for word in share.split())
-            for share in shares_group2[:2]
-        ]
-
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(f"{digit_shares_g1[0]},{digit_shares_g1[1]}\n")
-            f.write(f"{digit_shares_g2[0]},{digit_shares_g2[1]}\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app, ["reconstruct", "--filename", temp_file, "--digits"]
-            )
-
-            assert result.exit_code == 0
-            output = json.loads(result.stdout)
-            assert output["mnemonic"] == self.mnemo_24
-            assert output["digits"] is True
-            assert_eth_addr(output.get("eth_addr"))
-        finally:
-            os.unlink(temp_file)
 
     def test_prompt(self) -> None:
         """Test the shares are read at a hidden prompt when no option gives them."""
@@ -602,21 +454,27 @@ class TestRoundtrip:
         )
         if standard == "SLIP39":
             assert output["split"] == len(output["shares"]) == split
+            assert output["digits"] is digits
             shares = ";".join(",".join(group[:2]) for group in output["shares"])
         else:
             assert len(output) == split
+            assert all(part["digits"] is digits for part in output)
             shares = ",".join(part["mnemonic"] for part in output)
         assert re.fullmatch(r"[\d ,;]+" if digits else r"[a-z ,;]+", shares)
 
         output = assert_success_with_json(
             runner.invoke(app, ["reconstruct", "--shares", shares, *flags])
         )
+        assert output["standard"] == "BIP39"
         assert output["mnemonic"] == mnemo
         assert output["eth_addr"] == self.bip39.eth(mnemo)
+        assert output["digits"] is digits
 
-    @pytest.mark.parametrize(("required", "total"), [(2, 2), (16, 16)])
-    def test_edge_thresholds(self, required: int, total: int) -> None:
-        """Test the smallest and the largest M-of-N split."""
+    @pytest.mark.parametrize(
+        ("required", "total"), [(1, 1), (2, 2), (2, 3), (3, 5), (5, 7), (16, 16)]
+    )
+    def test_thresholds(self, required: int, total: int) -> None:
+        """Test M-of-N splits, from the smallest to the largest."""
         options = ["--required", str(required), "--total", str(total)]
         output = assert_success_with_json(
             runner.invoke(app, ["deconstruct", "--mnemonic", self.mnemo_24, *options])
@@ -629,249 +487,6 @@ class TestRoundtrip:
         )
         assert output["mnemonic"] == self.mnemo_24
         assert output["required"] == required
-
-    def test_default_2of3(self) -> None:
-        """Test full roundtrip with default 2-of-3 threshold."""
-        # Deconstruct
-        result = runner.invoke(app, ["deconstruct", "--mnemonic", self.mnemo_24])
-
-        assert result.exit_code == 0
-        decon_output = json.loads(result.stdout)
-
-        # Extract 2 shares from each group
-        shares_str = f"{decon_output['shares'][0][0]},{decon_output['shares'][0][1]};"
-        shares_str += f"{decon_output['shares'][1][0]},{decon_output['shares'][1][1]}"
-
-        # Reconstruct
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        recon_output = json.loads(result.stdout)
-
-        # Verify roundtrip
-        assert recon_output["mnemonic"] == self.mnemo_24
-        assert recon_output["required"] == 2
-        assert_eth_addr(recon_output.get("eth_addr"))
-        # Note: total cannot be reliably inferred from shares
-
-    def test_3of5(self) -> None:
-        """Test full roundtrip with 3-of-5 threshold."""
-        # Deconstruct
-        result = runner.invoke(
-            app,
-            [
-                "deconstruct",
-                "--mnemonic",
-                self.mnemo_24,
-                "--required",
-                "3",
-                "--total",
-                "5",
-            ],
-        )
-
-        assert result.exit_code == 0
-        decon_output = json.loads(result.stdout)
-
-        # Extract 3 shares from each group
-        shares_str = f"{decon_output['shares'][0][0]},{decon_output['shares'][0][1]},{decon_output['shares'][0][2]};"
-        shares_str += f"{decon_output['shares'][1][0]},{decon_output['shares'][1][1]},{decon_output['shares'][1][2]}"
-
-        # Reconstruct
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        recon_output = json.loads(result.stdout)
-
-        # Verify roundtrip and auto-detected thresholds
-        assert recon_output["mnemonic"] == self.mnemo_24
-        assert recon_output["required"] == 3
-        assert_eth_addr(recon_output.get("eth_addr"))
-        # Note: total cannot be reliably inferred from shares
-
-    def test_5of7(self) -> None:
-        """Test full roundtrip with 5-of-7 threshold."""
-        # Deconstruct
-        result = runner.invoke(
-            app,
-            [
-                "deconstruct",
-                "--mnemonic",
-                self.mnemo_24,
-                "--required",
-                "5",
-                "--total",
-                "7",
-            ],
-        )
-
-        assert result.exit_code == 0
-        decon_output = json.loads(result.stdout)
-
-        # Extract 5 shares from each group
-        shares_str = (
-            ",".join(decon_output["shares"][0][:5])
-            + ";"
-            + ",".join(decon_output["shares"][1][:5])
-        )
-
-        # Reconstruct
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        recon_output = json.loads(result.stdout)
-
-        # Verify roundtrip and auto-detected thresholds
-        assert recon_output["mnemonic"] == self.mnemo_24
-        assert recon_output["required"] == 5
-        assert_eth_addr(recon_output.get("eth_addr"))
-        # Note: total cannot be reliably inferred from shares
-
-    def test_1of1(self) -> None:
-        """Test full roundtrip with 1-of-1, one share per group."""
-        result = runner.invoke(
-            app,
-            [
-                "deconstruct",
-                "--mnemonic",
-                self.mnemo_24,
-                "--required",
-                "1",
-                "--total",
-                "1",
-            ],
-        )
-
-        assert result.exit_code == 0
-        decon_output = json.loads(result.stdout)
-        assert all(len(group) == 1 for group in decon_output["shares"])
-
-        shares_str = ";".join(group[0] for group in decon_output["shares"])
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        recon_output = json.loads(result.stdout)
-        assert recon_output["mnemonic"] == self.mnemo_24
-        assert recon_output["required"] == 1
-
-    def test_bip39_only(self) -> None:
-        """Test BIP39-only roundtrip (no SLIP39)."""
-        # Deconstruct to BIP39
-        result = runner.invoke(
-            app, ["deconstruct", "--mnemonic", self.mnemo_24, "--standard", "BIP39"]
-        )
-
-        assert result.exit_code == 0
-        decon_output = json.loads(result.stdout)
-        assert isinstance(decon_output, list)
-        assert len(decon_output) == 2
-
-        # Create file with BIP39 parts (one per line for get_mnemos)
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(f"{decon_output[0]['mnemonic']}\n")
-            f.write(f"{decon_output[1]['mnemonic']}\n")
-            temp_file = f.name
-
-        try:
-            # Reconstruct from BIP39
-            result = runner.invoke(
-                app, ["reconstruct", "--filename", temp_file, "--standard", "BIP39"]
-            )
-
-            assert result.exit_code == 0
-            recon_output = json.loads(result.stdout)
-
-            # Verify roundtrip
-            assert recon_output["mnemonic"] == self.mnemo_24
-        finally:
-            os.unlink(temp_file)
-
-    def test_bip39_with_digits(self) -> None:
-        """Test BIP39-only roundtrip with digits mode."""
-        # Deconstruct to BIP39 with digits
-        result = runner.invoke(
-            app,
-            [
-                "deconstruct",
-                "--mnemonic",
-                self.mnemo_24,
-                "--standard",
-                "BIP39",
-                "--digits",
-            ],
-        )
-
-        assert result.exit_code == 0
-        decon_output = json.loads(result.stdout)
-        assert isinstance(decon_output, list)
-        assert len(decon_output) == 2
-        assert decon_output[0]["digits"] is True
-        assert decon_output[1]["digits"] is True
-        # Verify mnemonics are in digit format (space-separated numbers)
-        first_mnemonic = decon_output[0]["mnemonic"]
-        assert all(char.isdigit() or char == " " for char in first_mnemonic)
-
-        # Create file with BIP39 digit parts (one per line)
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(f"{decon_output[0]['mnemonic']}\n")
-            f.write(f"{decon_output[1]['mnemonic']}\n")
-            temp_file = f.name
-
-        try:
-            # Reconstruct from BIP39 digits
-            result = runner.invoke(
-                app,
-                [
-                    "reconstruct",
-                    "--filename",
-                    temp_file,
-                    "--standard",
-                    "BIP39",
-                    "--digits",
-                ],
-            )
-
-            assert result.exit_code == 0
-            recon_output = json.loads(result.stdout)
-
-            # Verify roundtrip
-            assert recon_output["mnemonic"] == self.mnemo_24
-            assert recon_output["digits"] is True
-        finally:
-            os.unlink(temp_file)
-
-    def test_with_digits(self) -> None:
-        """Test full roundtrip with digits mode."""
-        # Deconstruct with digits
-        result = runner.invoke(
-            app, ["deconstruct", "--mnemonic", self.mnemo_24, "--digits"]
-        )
-
-        assert result.exit_code == 0
-        decon_output = json.loads(result.stdout)
-        assert decon_output["digits"] is True
-
-        # Create file with digit shares
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(f"{decon_output['shares'][0][0]},{decon_output['shares'][0][1]}\n")
-            f.write(f"{decon_output['shares'][1][0]},{decon_output['shares'][1][1]}\n")
-            temp_file = f.name
-
-        try:
-            # Reconstruct with digits
-            result = runner.invoke(
-                app, ["reconstruct", "--filename", temp_file, "--digits"]
-            )
-
-            assert result.exit_code == 0
-            recon_output = json.loads(result.stdout)
-
-            # Verify roundtrip
-            assert recon_output["mnemonic"] == self.mnemo_24
-            assert recon_output["digits"] is True
-            assert_eth_addr(recon_output.get("eth_addr"))
-        finally:
-            os.unlink(temp_file)
 
     def test_file_based(self) -> None:
         """Test full roundtrip using files for both operations."""
@@ -908,104 +523,10 @@ class TestRoundtrip:
 
                 # Verify roundtrip
                 assert recon_output["mnemonic"] == self.mnemo_24
-                assert_eth_addr(recon_output.get("eth_addr"))
             finally:
                 os.unlink(shares_file)
         finally:
             os.unlink(input_file)
-
-
-class TestAutoDetect:
-    """Test automatic required/total detection from shares."""
-
-    def setup_method(self) -> None:
-        """Setup test fixtures."""
-        self.bip39 = BIP39()
-        self.slip39 = SLIP39()
-        self.mnemo_24 = self.bip39.generate(WORDS_24)
-
-    def test_2of3(self) -> None:
-        """Test auto-detection of 2-of-3 threshold."""
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=2, total=3)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=2, total=3)
-
-        shares_str = f"{shares_group1[0]},{shares_group1[1]};{shares_group2[0]},{shares_group2[1]}"
-
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        output = json.loads(result.stdout)
-        assert output["required"] == 2
-        assert_eth_addr(output.get("eth_addr"))
-        # Note: total cannot be reliably inferred from shares
-
-    def test_3of5(self) -> None:
-        """Test auto-detection of 3-of-5 threshold."""
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=3, total=5)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=3, total=5)
-
-        shares_str = f"{shares_group1[0]},{shares_group1[1]},{shares_group1[2]};"
-        shares_str += f"{shares_group2[0]},{shares_group2[1]},{shares_group2[2]}"
-
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        output = json.loads(result.stdout)
-        assert output["required"] == 3
-        assert_eth_addr(output.get("eth_addr"))
-        # Note: total cannot be reliably inferred from shares
-
-    def test_5of7(self) -> None:
-        """Test auto-detection of 5-of-7 threshold."""
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=5, total=7)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=5, total=7)
-
-        shares_str = ",".join(shares_group1[:5]) + ";" + ",".join(shares_group2[:5])
-
-        result = runner.invoke(app, ["reconstruct", "--shares", shares_str])
-
-        assert result.exit_code == 0
-        output = json.loads(result.stdout)
-        assert output["required"] == 5
-        assert_eth_addr(output.get("eth_addr"))
-        # Note: total cannot be reliably inferred from shares
-
-    def test_with_digits(self) -> None:
-        """Test auto-detection works with digits mode."""
-        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=3, total=5)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=3, total=5)
-
-        # Convert to digits
-        digit_shares_g1 = [
-            " ".join(str(self.slip39.map[word]) for word in share.split())
-            for share in shares_group1[:3]
-        ]
-        digit_shares_g2 = [
-            " ".join(str(self.slip39.map[word]) for word in share.split())
-            for share in shares_group2[:3]
-        ]
-
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write(",".join(digit_shares_g1) + "\n")
-            f.write(",".join(digit_shares_g2) + "\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app, ["reconstruct", "--filename", temp_file, "--digits"]
-            )
-
-            assert result.exit_code == 0
-            output = json.loads(result.stdout)
-            assert output["required"] == 3
-            assert_eth_addr(output.get("eth_addr"))
-            # Note: total cannot be reliably inferred from shares
-        finally:
-            os.unlink(temp_file)
 
 
 class TestErrors:
