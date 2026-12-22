@@ -1,0 +1,160 @@
+{
+  "version": "v1.5.1",
+  "records": [
+    {
+      "mnemonic": "ozone drill grab fiber curtain grace pudding thank cruise elder eight picnic",
+      "eth_addr": "0xd01D6027860c2E2e37295d3dE4B5a5f46F68d52f",
+      "args": "--required 2 --total 3",
+      "output": {
+        "standard": "SLIP39",
+        "shares": [
+          [
+            "estimate thorn academic acid burning armed ticket blimp parking depend numerous bumpy grin clock parking justice paid negative math pistol",
+            "estimate thorn academic agency briefing become valid python floral railroad database judicial tenant install rebuild payroll plot daisy salon tidy",
+            "estimate thorn academic always capacity device papa forward bolt clothes oral hour hanger license lying hazard increase quarter exact debut"
+          ]
+        ],
+        "eth_addr": "0xd01D6027860c2E2e37295d3dE4B5a5f46F68d52f",
+        "split": 1,
+        "digits": false
+      }
+    },
+    {
+      "mnemonic": "abandon amount liar amount expire adjust cage candy arch gather drum bullet absurd math exhibit",
+      "eth_addr": "0xDbED991795da5c533DD163f902C5c35b8BD1b89F",
+      "args": "--required 1 --total 1",
+      "output": {
+        "standard": "SLIP39",
+        "shares": [
+          [
+            "starting vexed academic academic loan switch client repair firm leaf coding friar goat deadline favorite alpha lilac database machine unfold aide exceed again"
+          ]
+        ],
+        "eth_addr": "0xDbED991795da5c533DD163f902C5c35b8BD1b89F",
+        "split": 1,
+        "digits": false
+      }
+    },
+    {
+      "mnemonic": "gravity machine north sort system female filter attitude volume fold club stay feature office ecology stable narrow fog",
+      "eth_addr": "0x6a1E05E3226A8e11b9FaFa9b18d2528F91C1300C",
+      "args": "--required 3 --total 5",
+      "output": {
+        "standard": "SLIP39",
+        "shares": [
+          [
+            "paid typical academic acne acquire bulb scared emission beyond improve fact luck tadpole mild plunge database charity symbolic sidewalk dish jury zero mother fatigue domain muscle secret",
+            "paid typical academic agree acne elegant impulse finger pickup voter prune garden starting inherit premium numerous counter friar spark vanish sweater exotic spelling worthy always ocean thunder",
+            "paid typical academic amazing academic wrist smith luck forward jury dramatic cleanup document evil work paper display froth coastal invasion depart swing ending rhythm deliver purchase terminal",
+            "paid typical academic arcade acid photo jewelry muscle unwrap writing symbolic says deny pipeline wireless bracelet deal sweater dwarf reward mother heat acrobat away acquire robin romp",
+            "paid typical academic axle acid liberty equip sidewalk human group ruin cinema voter shame work platform dismiss system heat amazing paid spine ruin oasis award kitchen hawk"
+          ]
+        ],
+        "eth_addr": "0x6a1E05E3226A8e11b9FaFa9b18d2528F91C1300C",
+        "split": 1,
+        "digits": false
+      }
+    },
+    {
+      "mnemonic": "abandon amount liar amount expire adjust cage candy arch gather drum bullet absurd math era live bid rhythm alien crouch saddle",
+      "eth_addr": "0x3f4eBa3c8167990eE987e486E570AE3D2cb5e9f0",
+      "args": "--required 2 --total 2 --digits",
+      "output": {
+        "standard": "SLIP39",
+        "shares": [
+          [
+            "686 914 1 2 11 507 258 459 163 531 391 520 618 512 388 647 377 966 1008 894 302 1006 558 549 1016 516 933 899 459 43",
+            "686 914 1 18 16 22 250 785 767 540 447 524 637 319 1021 102 659 941 304 185 1021 97 525 733 955 316 687 791 756 1024"
+          ]
+        ],
+        "eth_addr": "0x3f4eBa3c8167990eE987e486E570AE3D2cb5e9f0",
+        "split": 1,
+        "digits": true
+      }
+    },
+    {
+      "mnemonic": "panda eyebrow bullet gorilla call smoke muffin taste mesh discover soft ostrich alcohol speed nation flash devote level hobby quick inner drive ghost inside",
+      "eth_addr": "0x63F9A92D8D61b48a9fFF8d58080425A3012d05C8",
+      "args": "--required 2 --total 3",
+      "output": {
+        "standard": "SLIP39",
+        "shares": [
+          [
+            "artwork premium academic acid agree pumps gross regular slavery debut rhythm screw famous kernel decision adequate depend plastic material type",
+            "artwork premium academic agency alpha acquire alive custody teacher voice describe universe stadium employer repeat ceramic military prayer regular owner",
+            "artwork premium academic always adult shadow shaped minister smoking phantom salon diagnose nylon alive chemical vexed deal username stilt paper"
+          ],
+          [
+            "playoff survive academic acid domain faint level step skunk forbid domestic best guilt envy similar plains permit equip scholar election",
+            "playoff survive academic agency dream island dragon husband estimate flexible trip income profile fake survive replace rebound vitamins carpet undergo",
+            "playoff survive academic always dilemma campus upstairs negative advance founder voting spark ting junior taxi duration legs knit sharp loan"
+          ]
+        ],
+        "eth_addr": "0x63F9A92D8D61b48a9fFF8d58080425A3012d05C8",
+        "split": 2,
+        "digits": false
+      }
+    },
+    {
+      "mnemonic": "panda eyebrow bullet gorilla call smoke muffin taste mesh discover soft ostrich alcohol speed nation flash devote level hobby quick inner drive ghost inside",
+      "eth_addr": "0x63F9A92D8D61b48a9fFF8d58080425A3012d05C8",
+      "args": "--required 2 --total 3 --digits",
+      "output": {
+        "standard": "SLIP39",
+        "shares": [
+          [
+            "489 18 1 2 210 105 650 871 165 493 943 277 487 377 309 981 586 739 504 72",
+            "489 18 1 18 58 259 433 77 855 231 731 107 329 648 466 604 817 621 711 881",
+            "489 18 1 34 27 698 348 950 348 1021 247 943 674 751 335 203 188 426 140 354"
+          ],
+          [
+            "172 818 1 2 200 656 330 7 583 287 312 939 242 531 443 967 672 722 985 83",
+            "172 818 1 18 254 36 980 54 259 213 787 992 632 827 232 210 15 229 731 618",
+            "172 818 1 34 180 955 109 744 975 656 206 776 999 67 785 810 679 523 664 130"
+          ]
+        ],
+        "eth_addr": "0x63F9A92D8D61b48a9fFF8d58080425A3012d05C8",
+        "split": 2,
+        "digits": true
+      }
+    },
+    {
+      "mnemonic": "panda eyebrow bullet gorilla call smoke muffin taste mesh discover soft ostrich alcohol speed nation flash devote level hobby quick inner drive ghost inside",
+      "eth_addr": "0x63F9A92D8D61b48a9fFF8d58080425A3012d05C8",
+      "args": "--standard BIP39",
+      "output": [
+        {
+          "standard": "BIP39",
+          "mnemonic": "panda eyebrow bullet gorilla call smoke muffin taste mesh discover soft ordinary",
+          "eth_addr": "0x7d45B83360DF8883BcA655D9066DCCE9F5f7f978",
+          "digits": false
+        },
+        {
+          "standard": "BIP39",
+          "mnemonic": "idea artist matrix pitch critic gym fine cliff struggle crouch plastic shuffle",
+          "eth_addr": "0xD74DC4E21cf9D1E316c3eD08Fd14a822c3B9442A",
+          "digits": false
+        }
+      ]
+    },
+    {
+      "mnemonic": "panda eyebrow bullet gorilla call smoke muffin taste mesh discover soft ostrich alcohol speed nation flash devote level hobby quick inner drive ghost inside",
+      "eth_addr": "0x63F9A92D8D61b48a9fFF8d58080425A3012d05C8",
+      "args": "--standard BIP39 --digits",
+      "output": [
+        {
+          "standard": "BIP39",
+          "mnemonic": "1276 651 242 806 260 1639 1162 1778 1119 504 1651 1251",
+          "eth_addr": "0x7d45B83360DF8883BcA655D9066DCCE9F5f7f978",
+          "digits": true
+        },
+        {
+          "standard": "BIP39",
+          "mnemonic": "900 105 1098 1325 415 833 695 344 1723 418 1329 1596",
+          "eth_addr": "0xD74DC4E21cf9D1E316c3eD08Fd14a822c3B9442A",
+          "digits": true
+        }
+      ]
+    }
+  ]
+}
