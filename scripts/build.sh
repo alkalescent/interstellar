@@ -2,13 +2,10 @@
 
 set -eu
 
-# Extract project name from README.md
-NAME="$(grep '^#' README.md | head -n 1 | sed -e 's/^# *//' -e 's/ *$//')"
-
-# If CI is true, then use basename of $GITHUB_REPOSITORY as name
-if [ "${CI:-false}" = "true" ]; then
-  NAME=$(basename "$GITHUB_REPOSITORY")
-fi
+# The project's name, which the binary gets. The package's folder under src/
+# has "_" where the name has "-".
+NAME=$(uv run --locked python -c \
+  "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['name'])")
 
 MODE="${MODE:-standalone}"
 
@@ -25,4 +22,4 @@ uv run --locked python -m nuitka \
   --include-data-dir="$SITE_PACKAGES/mnemonic/wordlist=./mnemonic/wordlist" \
   --remove-output \
   --assume-yes-for-downloads \
-  src/${NAME}/cli.py
+  "src/${NAME//-/_}/cli.py"
