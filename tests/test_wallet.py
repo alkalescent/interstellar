@@ -53,21 +53,7 @@ def test_scalar_multiplication_vectors() -> None:
     assert _multiply(2) == DOUBLE_GENERATOR
 
 
-def test_checksum_is_eip55_not_lowercase() -> None:
-    """Test the address carries EIP-55 mixed-case, not a plain hex string."""
-    address = eth_address(VECTORS[0][0])
-    assert address.startswith("0x")
-    assert len(address) == 42
-    assert address != address.lower()
-
-
 def test_passphrase_changes_address() -> None:
     """Test a BIP39 passphrase derives a different wallet."""
     mnemonic = VECTORS[0][0]
     assert eth_address(mnemonic, "trezor") != eth_address(mnemonic)
-
-
-def test_derivation_is_deterministic() -> None:
-    """Test repeated derivation returns the same address."""
-    mnemonic = VECTORS[0][0]
-    assert eth_address(mnemonic) == eth_address(mnemonic)

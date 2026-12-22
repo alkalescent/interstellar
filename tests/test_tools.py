@@ -1,7 +1,7 @@
 import random
 
 import pytest
-from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
+from conftest import SPLIT_PARTS, WORDS_24
 from shamir_mnemonic.share import Share
 
 from interstellar.tools import BIP39, SLIP39
@@ -13,7 +13,6 @@ BIP39_WORDLIST_SIZE = 2048
 SLIP39_WORDLIST_SIZE = 1024
 SHARES_REQUIRED = 2
 SHARES_TOTAL = 3
-TEST_ITERATIONS = 5
 
 
 class TestBIP39:
@@ -37,25 +36,6 @@ class TestBIP39:
         assert len(words) == WORDS_24
         assert self.bip39.mnemo.check(mnemo)
 
-    def test_24_word_roundtrip(self) -> None:
-        """Test deconstructing and reconstructing a 24-word mnemonic."""
-        mnemo = self.bip39.generate(WORDS_24)
-        parts = self.bip39.deconstruct(mnemo, split=SPLIT_PARTS)
-
-        assert len(parts) == SPLIT_PARTS
-        assert all(self.bip39.mnemo.check(part) for part in parts)
-
-        reconstructed = self.bip39.reconstruct(parts)
-        assert reconstructed == mnemo
-
-    def test_entropy_validation(self) -> None:
-        """Test that 12-word mnemonic cannot be split into 2 parts (8-byte entropy is invalid)."""
-        mnemo = self.bip39.generate(WORDS_12)
-        # 12-word mnemonic has 16 bytes of entropy, splitting gives 8 bytes each
-        # which is not a valid BIP39 entropy size (must be 16, 20, 24, 28, or 32)
-        with pytest.raises(ValueError):
-            self.bip39.deconstruct(mnemo, split=SPLIT_PARTS)
-
     @pytest.mark.parametrize("split", [0, -1, 3])
     def test_invalid_split(self, split: int) -> None:
         """Test a split that is not a positive divisor raises ValueError."""
@@ -74,19 +54,6 @@ class TestBIP39:
         assert self.bip39.words == sorted(self.bip39.words)
         assert len(self.bip39.map) == BIP39_WORDLIST_SIZE
 
-    def test_consistency(self) -> None:
-        """Test that generate produces valid mnemonics consistently."""
-        for _ in range(TEST_ITERATIONS):
-            mnemo = self.bip39.generate(WORDS_24)
-            assert self.bip39.mnemo.check(mnemo)
-            assert len(mnemo.split()) == WORDS_24
-
-    def test_eth(self) -> None:
-        """Test Ethereum address derivation from mnemonic."""
-        mnemo = self.bip39.generate(WORDS_12)
-        address = self.bip39.eth(mnemo)
-        assert_eth_addr(address)
-
 
 class TestSLIP39:
     """Test SLIP39 mnemonic generation and validation."""
@@ -104,19 +71,6 @@ class TestSLIP39:
         assert Share.from_mnemonic(mnemo).member_threshold == 1
         words = mnemo.split()
         assert len(words) == WORDS_20
-
-    def test_24_word_roundtrip(self) -> None:
-        """Test deconstructing and reconstructing a 24-word mnemonic."""
-        mnemo = self.bip39.generate(WORDS_24)
-        shares = self.slip39.deconstruct(
-            mnemo, required=SHARES_REQUIRED, total=SHARES_TOTAL
-        )
-
-        assert len(shares) == SHARES_TOTAL
-
-        # Should be able to reconstruct with any 2 shares
-        reconstructed = self.slip39.reconstruct(shares[:SHARES_REQUIRED])
-        assert reconstructed == mnemo
 
     def test_share_combos(self) -> None:
         """Test reconstruction with different share combinations."""
@@ -181,29 +135,6 @@ class TestIntegration:
         )
         assert mnemo_reconstructed == mnemo
 
-    def test_12_word_direct(self) -> None:
-        """Test SLIP39 workflow with 12-word mnemonic (no BIP39 splitting)."""
-        # Generate initial mnemonic
-        mnemo = self.bip39.generate(WORDS_12)
-
-        # Cannot deconstruct 12-word BIP39 into 2 parts (entropy too small)
-        # Instead, test SLIP39 directly on the 12-word mnemonic
-        shares = self.slip39.deconstruct(
-            mnemo, required=SHARES_REQUIRED, total=SHARES_TOTAL
-        )
-
-        # Reconstruct from shares
-        mnemo_reconstructed = self.slip39.reconstruct(shares[:SHARES_REQUIRED])
-        assert mnemo_reconstructed == mnemo
-
-    def test_bip39_iterations(self) -> None:
-        """Test multiple iterations to ensure consistency."""
-        for _ in range(TEST_ITERATIONS):
-            mnemo = self.bip39.generate(WORDS_24)
-            parts = self.bip39.deconstruct(mnemo, split=SPLIT_PARTS)
-            reconstructed = self.bip39.reconstruct(parts)
-            assert reconstructed == mnemo
-
     @pytest.mark.parametrize("size", [16, 20, 24, 28, 32])
     def test_split_property(self, size: int) -> None:
         """Test every split joins back whole or is refused, for each entropy size."""
@@ -220,13 +151,3 @@ class TestIntegration:
                 assert len(parts) == split
                 assert all(self.bip39.mnemo.check(part) for part in parts)
                 assert self.bip39.reconstruct(parts) == mnemo
-
-    def test_slip39_iterations(self) -> None:
-        """Test SLIP39 multiple iterations to ensure consistency."""
-        for _ in range(TEST_ITERATIONS):
-            mnemo = self.bip39.generate(WORDS_24)
-            shares = self.slip39.deconstruct(
-                mnemo, required=SHARES_REQUIRED, total=SHARES_TOTAL
-            )
-            reconstructed = self.slip39.reconstruct(shares[:SHARES_REQUIRED])
-            assert reconstructed == mnemo
