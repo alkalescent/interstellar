@@ -4,9 +4,10 @@ Ethereum uses original Keccak padding (0x01), not the NIST SHA-3 padding
 (0x06) that :mod:`hashlib` provides, so ``hashlib.sha3_256`` cannot be
 substituted here.
 
-Implemented in pure Python so the package has no compiled dependency. See
-``tests/test_keccak.py`` for the published test vectors this is checked
-against, plus a differential comparison with a reference implementation.
+Implemented in pure Python so address derivation needs no compiled
+dependency. See ``tests/test_keccak.py`` for the published test vectors this
+is checked against, plus a differential comparison with a reference
+implementation.
 """
 
 from __future__ import annotations
