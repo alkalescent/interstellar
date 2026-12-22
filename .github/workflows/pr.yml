@@ -47,7 +47,8 @@ jobs:
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        git add assets/
+        # Without a donation table there is no assets folder
+        if [ -d assets ]; then git add assets/; fi
         if ! git diff --cached --quiet; then
           git commit -m "Update QR codes"
           git push
