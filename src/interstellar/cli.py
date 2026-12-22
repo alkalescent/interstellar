@@ -217,7 +217,9 @@ def deconstruct(
             "--required and --total must be 1 of 1, or M of N with "
             f"2 <= M <= N <= {MAX_SHARE_COUNT}"
         )
-    if not mnemonic and filename:
+    if mnemonic and filename:
+        raise typer.BadParameter("Give only one of --mnemonic and --filename")
+    if filename:
         mnemos = [part for row in cli.get_mnemos(filename) for part in row]
         # Part of a longer mnemonic can be a valid mnemonic of another wallet,
         # so refuse the file over guessing which of its words belong together
@@ -331,8 +333,10 @@ def reconstruct(
     """Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts."""
     _refuse_extra_args(ctx)
     cli.enforce_standard(standard)
+    if shares and filename:
+        raise typer.BadParameter("Give only one of --shares and --filename")
     share_groups = cli.parse_2D_list(shares)
-    if not share_groups and filename:
+    if filename:
         share_groups = cli.get_mnemos(filename)
     elif not share_groups:
         share_groups = cli.parse_2D_list(

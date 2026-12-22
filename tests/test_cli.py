@@ -528,6 +528,22 @@ class TestErrors:
             assert "Put quotes around the whole value" in output
             assert " ".join(words[1:4]) not in output
 
+    @pytest.mark.parametrize(
+        ("command", "option"),
+        [("deconstruct", "--mnemonic"), ("reconstruct", "--shares")],
+    )
+    def test_two_inputs(self, tmp_path: Path, command: str, option: str) -> None:
+        """Test a file next to typed words is refused, and not ignored."""
+        file = tmp_path / "words.txt"
+        file.write_text(self.mnemo_24, encoding="utf-8")
+
+        result = runner.invoke(
+            app, [command, option, self.mnemo_24, "--filename", str(file)]
+        )
+
+        assert result.exit_code == 2
+        assert f"Give only one of {option} and --filename" in plain_output(result)
+
     def test_invalid_thresholds(self) -> None:
         """Test thresholds SLIP39 cannot split fail before splitting."""
         for required, total in (("3", "2"), ("0", "3"), ("1", "3"), ("2", "17")):
