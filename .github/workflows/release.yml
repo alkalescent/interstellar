@@ -150,16 +150,20 @@ jobs:
       shell: bash
     
     - name: Rename binary with platform suffix
+      env:
+        FILE: ${{ github.event.repository.name }}-${{ matrix.artifact_suffix }}
       run: |
-        mv ${{ github.event.repository.name }}${{ matrix.binary_name }} ${{ github.event.repository.name }}-${{ matrix.artifact_suffix }}
-        chmod +x ${{ github.event.repository.name }}-${{ matrix.artifact_suffix }} || true
+        mv ${{ github.event.repository.name }}${{ matrix.binary_name }} "$FILE"
+        chmod +x "$FILE" || true
+        mv THIRD_PARTY_NOTICES.txt "$FILE.licenses.txt"
       shell: bash
     
     - name: Upload artifact
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ github.event.repository.name }}-${{ matrix.artifact_suffix }}
-        path: ${{ github.event.repository.name }}-${{ matrix.artifact_suffix }}
+        # The binary and its .licenses.txt
+        path: ${{ github.event.repository.name }}-${{ matrix.artifact_suffix }}*
         if-no-files-found: error
 
   build-fast:
@@ -261,6 +265,8 @@ jobs:
           | **Fast** (`*-fast.tar.gz`) | Folder that starts without unpacking: extract it and run `cli.dist/${{ github.event.repository.name }}` |
           
           Verify a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> -R ${{ github.repository }}`.
+          
+          The licenses of the software inside are in `cli.dist/THIRD_PARTY_NOTICES.txt` and, for a portable file, in the `.licenses.txt` next to it.
         generate_release_notes: true
         draft: false
         prerelease: false
@@ -417,16 +423,14 @@ jobs:
         
         if git diff --cached --quiet; then
           echo "No changes to commit for ${NAME}.rb"
-        else
-          git commit -m "Update ${NAME} to ${TAG}"
+          exit 0
         fi
+        git commit -m "Update ${NAME} to ${TAG}"
         
-        # Only push if there are new commits compared to origin/master
-        if git log origin/master..HEAD --oneline | grep -q '.'; then
-          git push origin master
-        else
-          echo "No new commits to push"
-        fi
+        # The tap is shared: another project's release may have pushed to it
+        # since the clone
+        git push origin master ||
+          { git pull --rebase origin master && git push origin master; }
 
   smoke-homebrew:
     name: Smoke Homebrew

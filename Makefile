@@ -53,6 +53,7 @@ qr:
 
 clean:
 	rm -rf cli.dist/ dist/ build/ *.egg-info/ .coverage coverage.xml
+	rm -f nuitka-report.xml THIRD_PARTY_NOTICES.txt
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name .pytest_cache -exec rm -rf {} + 2>/dev/null || true
 

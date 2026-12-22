@@ -512,6 +512,38 @@ class TestErrors:
         # A local's value prints cut to 80 characters, so check the start
         assert " ".join(self.mnemo_24.split()[:3]) not in result.stderr
 
+    @pytest.mark.parametrize(
+        ("command", "option"),
+        [("deconstruct", "--mnemonic"), ("reconstruct", "--shares")],
+    )
+    def test_missing_quotes(self, command: str, option: str) -> None:
+        """Test words outside an option are refused without repeating them."""
+        words = self.mnemo_24.split()
+
+        for args in ([option, *words], words):
+            result = runner.invoke(app, [command, *args])
+
+            assert result.exit_code == 2
+            output = plain_output(result)
+            assert "Put quotes around the whole value" in output
+            assert " ".join(words[1:4]) not in output
+
+    @pytest.mark.parametrize(
+        ("command", "option"),
+        [("deconstruct", "--mnemonic"), ("reconstruct", "--shares")],
+    )
+    def test_two_inputs(self, tmp_path: Path, command: str, option: str) -> None:
+        """Test a file next to typed words is refused, and not ignored."""
+        file = tmp_path / "words.txt"
+        file.write_text(self.mnemo_24, encoding="utf-8")
+
+        result = runner.invoke(
+            app, [command, option, self.mnemo_24, "--filename", str(file)]
+        )
+
+        assert result.exit_code == 2
+        assert f"Give only one of {option} and --filename" in plain_output(result)
+
     def test_invalid_thresholds(self) -> None:
         """Test thresholds SLIP39 cannot split fail before splitting."""
         for required, total in (("3", "2"), ("0", "3"), ("1", "3"), ("2", "17")):
@@ -615,6 +647,23 @@ class TestErrors:
             assert not any(
                 share in output for share in (a1, a2, a3, b1, b2, other_split)
             )
+
+    def test_needed_shares(self) -> None:
+        """Test the error says how many shares the group itself needs."""
+        first, second = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
+        a1, a2, a3, *_ = self.slip39.deconstruct(first, required=3, total=5)
+        b1, *_ = self.slip39.deconstruct(second, required=2, total=3)
+
+        for shares, needed in (
+            (f"{a1},{a2}", "this group needs 3"),
+            (f"{a1},{a2},{a3};{b1}", "this group needs 2"),
+            # An unreadable group must not get the number of the one before it
+            (f"{a1},{a2},{a3};", "2 for 2-of-3"),
+        ):
+            result = runner.invoke(app, ["reconstruct", "--shares", shares])
+
+            assert result.exit_code == 2
+            assert f"different shares ({needed})" in plain_output(result)
 
     def test_secret_of_another_size(self) -> None:
         """Test another tool's shares are refused if no mnemonic fits them."""

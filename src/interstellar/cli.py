@@ -125,6 +125,25 @@ def _convert_digits_to_words(digit_string: str, standard: str, place: str) -> st
     return " ".join(words)
 
 
+def _refuse_extra_args(ctx: typer.Context) -> None:
+    """Refuse words that belong to no option, and do not repeat them.
+
+    Without this, Click's own error prints them all, and they are the rest of
+    a mnemonic or share that was given without quotes.
+
+    Args:
+        ctx: Context of a command that lets extra arguments through.
+
+    Raises:
+        typer.BadParameter: If there are such words.
+    """
+    if ctx.args:
+        raise typer.BadParameter(
+            "Put quotes around the whole value of --mnemonic or --shares. "
+            "The command takes no words outside its options."
+        )
+
+
 @app.callback()
 def main(
     show_version: Annotated[
@@ -142,9 +161,11 @@ def main(
 
 
 @app.command(
-    help="Split a BIP39 mnemonic into parts or SLIP39 shares for secure backup."
+    help="Split a BIP39 mnemonic into parts or SLIP39 shares for secure backup.",
+    context_settings={"allow_extra_args": True},
 )
 def deconstruct(
+    ctx: typer.Context,
     mnemonic: Annotated[
         str,
         typer.Option(
@@ -187,6 +208,7 @@ def deconstruct(
     ] = False,
 ) -> None:
     """Split a BIP39 mnemonic into parts or SLIP39 shares."""
+    _refuse_extra_args(ctx)
     cli.enforce_standard(standard)
     if standard.upper() == "SLIP39" and not (
         required == total == 1 or 2 <= required <= total <= MAX_SHARE_COUNT
@@ -195,7 +217,9 @@ def deconstruct(
             "--required and --total must be 1 of 1, or M of N with "
             f"2 <= M <= N <= {MAX_SHARE_COUNT}"
         )
-    if not mnemonic and filename:
+    if mnemonic and filename:
+        raise typer.BadParameter("Give only one of --mnemonic and --filename")
+    if filename:
         mnemos = [part for row in cli.get_mnemos(filename) for part in row]
         # Part of a longer mnemonic can be a valid mnemonic of another wallet,
         # so refuse the file over guessing which of its words belong together
@@ -262,8 +286,12 @@ def deconstruct(
         typer.echo(json.dumps(output))
 
 
-@app.command(help="Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts.")
+@app.command(
+    help="Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts.",
+    context_settings={"allow_extra_args": True},
+)
 def reconstruct(
+    ctx: typer.Context,
     shares: Annotated[
         str,
         typer.Option(
@@ -303,9 +331,12 @@ def reconstruct(
     ] = "",
 ) -> None:
     """Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts."""
+    _refuse_extra_args(ctx)
     cli.enforce_standard(standard)
+    if shares and filename:
+        raise typer.BadParameter("Give only one of --shares and --filename")
     share_groups = cli.parse_2D_list(shares)
-    if not share_groups and filename:
+    if filename:
         share_groups = cli.get_mnemos(filename)
     elif not share_groups:
         share_groups = cli.parse_2D_list(
@@ -331,14 +362,16 @@ def reconstruct(
                     for midx, member in enumerate(group)
                 ]
 
+            required = 0
             try:
                 required = cli.slip39.get_required(group[0])
                 reconstructed_parts.append(cli.slip39.reconstruct(group))
             except MnemonicError:
+                needed = f"this group needs {required}" if required else "2 for 2-of-3"
                 raise typer.BadParameter(
                     f"The shares in group {gidx + 1} do not recover a secret: "
                     "check each word, and give exactly the required number of "
-                    "different shares (2 for 2-of-3)"
+                    f"different shares ({needed})"
                 ) from None
             except ValueError:
                 raise typer.BadParameter(
