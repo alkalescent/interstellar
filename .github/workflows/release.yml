@@ -17,6 +17,7 @@ jobs:
     name: Version
     needs: test  # Only release after tests pass
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write  # Needed to push the version tag
     outputs:
@@ -57,6 +58,7 @@ jobs:
     name: Publish PyPI
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write  # Required for OIDC trusted publishing to PyPI
@@ -93,6 +95,7 @@ jobs:
     name: Build Portable (${{ matrix.os }})
     needs: version
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -146,6 +149,7 @@ jobs:
     name: Build Fast (${{ matrix.os }})
     needs: version
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -196,6 +200,7 @@ jobs:
     # which installs what publish uploaded
     needs: [version, build-portable, build-fast, smoke-binary]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write  # Needed to create the release and upload its assets
       id-token: write  # Needed to sign the build provenance attestation
@@ -249,6 +254,7 @@ jobs:
     name: Smoke PyPI
     needs: [version, publish]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -319,6 +325,7 @@ jobs:
     name: Smoke Binary (${{ matrix.os }})
     needs: [version, build-portable, build-fast]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -363,6 +370,7 @@ jobs:
     name: Update Homebrew
     needs: [version, release]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
     # The tap is pushed from its own clone with HOMEBREW_TAP_TOKEN, so this
@@ -446,6 +454,7 @@ jobs:
     name: Smoke Homebrew
     needs: [version, homebrew]
     runs-on: macos-latest
+    timeout-minutes: 30
     
     steps:
     - name: Tap and install formula
