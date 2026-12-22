@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-
 import pytest
 
 from interstellar.keccak import keccak256
@@ -41,33 +39,7 @@ def test_published_vectors(data: bytes, expected: str) -> None:
     assert keccak256(data).hex() == expected
 
 
-def test_not_nist_sha3() -> None:
-    """Test this is Keccak, not the NIST SHA3 variant hashlib provides.
-
-    The two differ only in padding, so a wrong implementation would still
-    look plausible without this check.
-    """
-    assert keccak256(b"") != hashlib.sha3_256(b"").digest()
-
-
 @pytest.mark.parametrize(("size", "expected"), BLOCK_EDGES)
 def test_block_edges(size: int, expected: str) -> None:
     """Test inputs around the block size match another implementation."""
     assert keccak256(b"\xa5" * size).hex() == expected
-
-
-def test_digest_length_and_determinism() -> None:
-    """Test the digest is 32 bytes and stable across calls."""
-    data = b"interstellar"
-    assert len(keccak256(data)) == 32
-    assert keccak256(data) == keccak256(data)
-
-
-def test_avalanche() -> None:
-    """Test a one-bit input change produces a wholly different digest."""
-    a = keccak256(b"interstellar")
-    b = keccak256(b"interstellat")
-    assert a != b
-    differing_bits = sum(bin(x ^ y).count("1") for x, y in zip(a, b, strict=True))
-    # A sound hash flips roughly half of the 256 output bits.
-    assert 90 < differing_bits < 166

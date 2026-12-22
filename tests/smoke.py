@@ -14,9 +14,11 @@ Usage:
 """
 
 import importlib
+import json
 import os
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -117,10 +119,6 @@ def test_imports() -> None:
 
 def test_roundtrip(cmd: list[str]) -> None:
     """Test full roundtrip: BIP39 words -> SLIP39 digits -> BIP39 words."""
-    import json
-    import os
-    import tempfile
-
     # Use a known test mnemonic (12 words for simplicity in smoke test)
     test_mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 
@@ -169,8 +167,6 @@ def test_frozen_shares(cmd: list[str]) -> None:
     The roundtrip above splits and combines with one command, so it would
     pass in a binary that no longer reads the shares users already hold.
     """
-    import json
-
     result = run([*cmd, "reconstruct", "--shares", ",".join(FROZEN_SHARES)])
     output = json.loads(result.stdout)
     assert output["mnemonic"] == FROZEN_MNEMONIC, "frozen shares should recover"
@@ -185,8 +181,6 @@ def test_short_flags(cmd: list[str]) -> None:
     -m as Python's module flag, so this fails only in the binary and only
     for the short form. Long flags cover every other path in this file.
     """
-    import json
-
     test_mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
     result = run([*cmd, "deconstruct", "-m", test_mnemonic, "-s", "BIP39"])
     output = json.loads(result.stdout)
