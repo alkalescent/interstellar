@@ -253,7 +253,6 @@ def reconstruct(
             "-x",
             help="SLIP39 shares to reconstruct, kept in shell history. Without "
             "this or --filename, a prompt asks for them with hidden input",
-            parser=cli.parse_2D_list,
         ),
     ] = "",
     filename: Annotated[
@@ -287,7 +286,7 @@ def reconstruct(
 ) -> None:
     """Reconstruct a BIP39 mnemonic from SLIP39 shares or BIP39 parts."""
     cli.enforce_standard(standard)
-    share_groups: list[list[str]] = shares or []  # type: ignore[assignment]
+    share_groups = cli.parse_2D_list(shares)
     if not share_groups and filename:
         try:
             share_groups = cli.get_mnemos(filename)
