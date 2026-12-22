@@ -330,6 +330,7 @@ uv run python -m pytest --cov --cov-report=term-missing --cov-fail-under=90
 - Use the digit format for metal plate backups or other durable storage
 - Always verify reconstructed mnemonics match the original, for example with `reconstruct --address`
 - Give mnemonics and shares at the prompt or with `--filename`: `--mnemonic` and `--shares` save them in shell history and show them in the process list
+- Delete every file that held a mnemonic or shares once you are done. A deleted file can stay recoverable on a disk, while Tails [clears everything at shutdown](https://tails.net/about/index.en.html)
 - Passphrases are unsupported. SLIP39 shares made with a passphrase in another tool, such as a hardware wallet, recover to a different mnemonic here with no error, and `eth_addr` is always derived without a BIP39 passphrase
 - Shares made here hold the mnemonic's BIP39 entropy. A wallet that supports SLIP39, such as a hardware wallet, uses the secret in the shares [as its BIP32 seed](https://github.com/satoshilabs/slips/blob/master/slip-0039.md#specification-for-backing-up-bip-0032-hierarchical-deterministic-wallets), so these shares open a different, empty wallet there. Recover them with this tool and enter the mnemonic instead. Shares made by such a wallet recover here to the mnemonic of a different wallet with no error, even without a passphrase, so never replace them with that mnemonic
 - This tool is for educational and personal use only
@@ -381,6 +382,9 @@ interstellar reconstruct --filename shares.txt --standard SLIP39 --address 0x...
 
 # Or at the hidden prompt
 interstellar reconstruct --standard SLIP39 --address 0x...
+
+# Once every share is on its backup, delete the files that hold them
+rm shares.json shares.txt
 ```
 
 ## 🔒 Cryptotag Odin 7 Backup Guide
