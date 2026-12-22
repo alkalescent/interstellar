@@ -16,7 +16,7 @@ def parse_addresses(readme: Path) -> dict[str, str]:
     Looks for backtick-wrapped addresses in the donation table.
     Returns dict mapping currency code to address.
     """
-    content = readme.read_text()
+    content = readme.read_text(encoding="utf-8")
 
     # Match HTML table rows with currency and code-wrapped address
     # Pattern: <td><strong>₿ BTC</strong></td> ... <td><code>address</code></td>

@@ -17,6 +17,7 @@ jobs:
     name: QR Codes
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write  # Needed to push QR code updates
     steps:
@@ -46,7 +47,8 @@ jobs:
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        git add assets/
+        # Without a donation table there is no assets folder
+        if [ -d assets ]; then git add assets/; fi
         if ! git diff --cached --quiet; then
           git commit -m "Update QR codes"
           git push
@@ -56,6 +58,7 @@ jobs:
     name: Version Preview
     needs: test  # Only run after tests pass
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write  # Needed to comment the version preview
@@ -113,9 +116,8 @@ jobs:
     - name: Build distributions
       env:
         SETUPTOOLS_SCM_PRETEND_VERSION: ${{ steps.set-version.outputs.pypi_version }}
-      run: |
-        uv build --sdist
-        uv build --wheel
+      # The wheel is built from the sdist, so an sdist that misses a file fails
+      run: uv build
     
     - name: Publish to TestPyPI
       uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -126,73 +128,47 @@ jobs:
     
     - name: Comment version info on PR
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        OLD_TAG: ${{ steps.version.outputs.old_tag }}
+        NEW_TAG: ${{ steps.version.outputs.new_tag }}
+        PART: ${{ steps.version.outputs.part }}
+        PYPI_VERSION: ${{ steps.set-version.outputs.pypi_version }}
       with:
         script: |
-          const oldTag = '${{ steps.version.outputs.old_tag }}' || 'none';
-          const newTag = '${{ steps.version.outputs.new_tag }}';
-          const part = '${{ steps.version.outputs.part }}';
-          
-          // Extract base version (remove -rc.X suffix for display)
-          const baseVersion = newTag.replace(/-rc\.\d+$/, '');
+          const { OLD_TAG, NEW_TAG, PART, PYPI_VERSION } = process.env;
+          // The release drops the preview's -rc.X suffix
+          const release = NEW_TAG.replace(/-rc\.\d+$/, '');
           
           const body = `## 📦 Version Preview
           
-          - **Current version:** \`${oldTag}\`
-          - **Bump type:** \`${part}\`
-          - **Release version:** \`${baseVersion}\`
-          - **TestPyPI version:** \`${newTag}\`
+          - **Current version:** \`${OLD_TAG || 'none'}\`
+          - **Bump type:** \`${PART}\`
+          - **Release version:** \`${release}\`
+          - **TestPyPI version:** \`${PYPI_VERSION}\`
           
-          When this PR is merged, version will be bumped to \`${baseVersion}\`.
+          When this PR is merged, version will be bumped to \`${release}\`.
           
           To change the bump type, include in commit message: \`#major\`, \`#minor\`, or \`#patch\``;
           
-          // Find existing bot comment with version preview
-          const { data: comments } = await github.rest.issues.listComments({
-            issue_number: context.issue.number,
-            owner: context.repo.owner,
-            repo: context.repo.repo
-          });
-          
-          const botComment = comments.find(c => 
-            c.user.type === 'Bot' && 
-            c.body.includes('## 📦 Version Preview')
+          // Keep one comment, and update it on every run
+          const issue = { ...context.repo, issue_number: context.issue.number };
+          const { data: comments } = await github.rest.issues.listComments(issue);
+          const comment = comments.find(c =>
+            c.user.type === 'Bot' && c.body.includes('## 📦 Version Preview')
           );
-          
-          if (botComment) {
-            // Check if version info changed by comparing release version and bump type
-            const oldVersionMatch = botComment.body.match(/Release version:\*\* `([^`]+)`/);
-            const oldBumpMatch = botComment.body.match(/Bump type:\*\* `([^`]+)`/);
-            const oldReleaseVersion = oldVersionMatch ? oldVersionMatch[1] : '';
-            const oldBumpType = oldBumpMatch ? oldBumpMatch[1] : '';
-            
-            if (oldReleaseVersion === baseVersion && oldBumpType === part) {
-              console.log('Version info unchanged, skipping comment update');
-              return;
-            }
-            
-            // Update existing comment
+          if (comment) {
             await github.rest.issues.updateComment({
-              comment_id: botComment.id,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: body
+              ...context.repo, comment_id: comment.id, body
             });
-            console.log('Updated existing version comment');
           } else {
-            // Create new comment
-            await github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: body
-            });
-            console.log('Created new version comment');
+            await github.rest.issues.createComment({ ...issue, body });
           }
 
   smoke-pypi:
     name: Smoke PyPI
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -262,31 +238,27 @@ jobs:
         curl -fsSL --retry 3 -o "$WHEEL" "$URL"
         echo "$SHA256  $WHEEL" | sha256sum -c -
         pip install --no-deps --no-index --find-links "$DIST" "${NAME}==${VERSION}"
-    
+
     - name: Run smoke tests
       env:
         EXPECTED_VERSION: v${{ needs.version.outputs.pypi_version }}
       run: python tests/smoke.py ${{ github.event.repository.name }}
 
   smoke-binary:
-    name: Smoke Binary (${{ matrix.os }})
+    name: Smoke Binary (${{ matrix.os }}, ${{ matrix.mode }})
     needs: version
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        include:
-          - os: ubuntu-latest
-            binary_name: ''
-          - os: macos-latest
-            binary_name: ''
-          - os: windows-latest
-            binary_name: .exe
+        # The release's portable file and its fast folder
+        mode: [onefile, standalone]
     env:
       # The release builds its binaries after PyPI has the release, so a
       # binary that fails to build or run there leaves that release without
-      # binaries. This builds the release's onefile binary at the preview
-      # version and runs the release's binary smoke on it before merge.
+      # binaries. This builds the release's binaries at the preview version
+      # and runs the release's binary smoke on them before merge.
       SETUPTOOLS_SCM_PRETEND_VERSION: ${{ needs.version.outputs.pypi_version }}
 
     steps:
@@ -302,22 +274,25 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-    - name: Build onefile binary
+    - name: Build binary
       env:
-        MODE: onefile
+        MODE: ${{ matrix.mode }}
       run: make build
       shell: bash
 
     - name: Run smoke tests
       env:
         EXPECTED_VERSION: v${{ needs.version.outputs.pypi_version }}
-      run: make smoke NAME=./${{ github.event.repository.name }}${{ matrix.binary_name }}
+        FOLDER: ${{ matrix.mode == 'standalone' && './cli.dist' || '.' }}
+        SUFFIX: ${{ runner.os == 'Windows' && '.exe' || '' }}
+      run: make smoke NAME="$FOLDER/${{ github.event.repository.name }}$SUFFIX"
       shell: bash
 
   smoke-homebrew:
     name: Smoke Homebrew
     needs: test
     runs-on: macos-latest
+    timeout-minutes: 30
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

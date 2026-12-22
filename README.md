@@ -53,9 +53,7 @@ Love this tool? Your support means the world! ❤️
 ### Homebrew (macOS/Linux)
 
 ```bash
-brew tap alkalescent/tap
-brew trust alkalescent/tap
-brew install interstellar
+brew install alkalescent/tap/interstellar
 ```
 
 ### PyPI (Recommended)

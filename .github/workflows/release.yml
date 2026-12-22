@@ -17,6 +17,7 @@ jobs:
     name: Version
     needs: test  # Only release after tests pass
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write  # Needed to push the version tag
     outputs:
@@ -53,17 +54,12 @@ jobs:
         NEW_TAG: ${{ steps.version.outputs.new_tag }}
     # Note: hatch-vcs reads version from git tag at build time
 
-  publish:
-    name: Publish PyPI
+  build-dist:
+    name: Build Distributions
     needs: version
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write  # Required for OIDC trusted publishing to PyPI
-    environment:
-      name: pypi
-      url: https://pypi.org/p/${{ github.event.repository.name }}
-    
+    timeout-minutes: 30
+
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -80,10 +76,35 @@ jobs:
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
     
     - name: Build distributions
-      run: |
-        uv build --sdist
-        uv build --wheel
+      # The wheel is built from the sdist, so an sdist that misses a file fails
+      run: uv build
+
+    - name: Upload distributions
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: python-dist
+        path: dist/
+        if-no-files-found: error
+
+  publish:
+    name: Publish PyPI
+    needs: build-dist
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write  # Required for OIDC trusted publishing to PyPI
+    environment:
+      name: pypi
+      url: https://pypi.org/p/${{ github.event.repository.name }}
     
+    steps:
+    # This job can publish the package, so it runs no build code
+    - name: Download distributions
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: python-dist
+        path: dist/
+
     - name: Publish to PyPI
       uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
       # Uses OIDC trusted publishing - configure at:
@@ -93,6 +114,7 @@ jobs:
     name: Build Portable (${{ matrix.os }})
     needs: version
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -146,6 +168,7 @@ jobs:
     name: Build Fast (${{ matrix.os }})
     needs: version
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -196,6 +219,7 @@ jobs:
     # which installs what publish uploaded
     needs: [version, build-portable, build-fast, smoke-binary]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write  # Needed to create the release and upload its assets
       id-token: write  # Needed to sign the build provenance attestation
@@ -207,9 +231,10 @@ jobs:
         ref: ${{ needs.version.outputs.tag_name }}
         persist-credentials: false
 
-    - name: Download all artifacts
+    - name: Download the binaries
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
+        pattern: ${{ github.event.repository.name }}-*
         path: artifacts
     
     - name: Prepare release assets
@@ -233,12 +258,10 @@ jobs:
         body: |
           ## 📦 Binary Options
           
-          | Variant | Description | Startup Time |
-          |---------|-------------|--------------|
-          | **Portable** (`*-portable`) | Single file, no installation needed | ~10 sec |
-          | **Fast** (`*-fast.tar.gz`) | Optimized for speed, extract and run | ~1 sec |
-          
-          Choose **Portable** for convenience, **Fast** for performance.
+          | Variant | Description |
+          |---------|-------------|
+          | **Portable** (`*-portable`, `.exe` on Windows) | Single file that unpacks itself to a temporary folder at each start |
+          | **Fast** (`*-fast.tar.gz`) | Folder that starts without unpacking: extract it and run `cli.dist/${{ github.event.repository.name }}` |
           
           Verify a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> -R ${{ github.repository }}`.
         generate_release_notes: true
@@ -249,6 +272,7 @@ jobs:
     name: Smoke PyPI
     needs: [version, publish]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -319,16 +343,20 @@ jobs:
     name: Smoke Binary (${{ matrix.os }})
     needs: [version, build-portable, build-fast]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         include:
           - os: ubuntu-latest
-            artifact_suffix: linux-portable
+            platform: linux
+            binary_name: ''
           - os: macos-latest
-            artifact_suffix: macos-portable
+            platform: macos
+            binary_name: ''
           - os: windows-latest
-            artifact_suffix: windows-portable.exe
+            platform: windows
+            binary_name: .exe
     
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -345,24 +373,34 @@ jobs:
     - name: Install package (for import tests)
       run: make ci
     
-    - name: Download binary
+    - name: Download binaries
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        name: ${{ github.event.repository.name }}-${{ matrix.artifact_suffix }}
+        pattern: ${{ github.event.repository.name }}-${{ matrix.platform }}-*
+        merge-multiple: true
     
-    - name: Make executable
-      run: chmod +x ./${{ github.event.repository.name }}-${{ matrix.artifact_suffix }} || true
-      shell: bash
-    
-    - name: Run smoke tests
+    - name: Run smoke tests on the portable file
       env:
         EXPECTED_VERSION: ${{ needs.version.outputs.tag_name }}
-      run: make smoke NAME=./${{ github.event.repository.name }}-${{ matrix.artifact_suffix }}
+        BINARY: ./${{ github.event.repository.name }}-${{ matrix.platform }}-portable${{ matrix.binary_name }}
+      run: |
+        chmod +x "$BINARY"
+        make smoke NAME="$BINARY"
+      shell: bash
+    
+    - name: Run smoke tests on the fast archive
+      env:
+        EXPECTED_VERSION: ${{ needs.version.outputs.tag_name }}
+      run: |
+        tar -xzf ${{ github.event.repository.name }}-${{ matrix.platform }}-fast.tar.gz
+        make smoke NAME=./cli.dist/${{ github.event.repository.name }}${{ matrix.binary_name }}
+      shell: bash
 
   homebrew:
     name: Update Homebrew
     needs: [version, release]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
     # The tap is pushed from its own clone with HOMEBREW_TAP_TOKEN, so this
@@ -446,16 +484,15 @@ jobs:
     name: Smoke Homebrew
     needs: [version, homebrew]
     runs-on: macos-latest
+    timeout-minutes: 30
     
     steps:
-    - name: Tap and install formula
-      run: |
-        brew tap ${{ github.repository_owner }}/tap
-        brew trust ${{ github.repository_owner }}/tap
-        brew install ${{ github.event.repository.name }}
+    # The README's command: it adds the tap, and trusts only this formula
+    - name: Install formula
+      run: brew install ${{ github.repository_owner }}/tap/${{ github.event.repository.name }}
     
     - name: Run formula test
-      run: brew test ${{ github.event.repository.name }}
+      run: brew test ${{ github.repository_owner }}/tap/${{ github.event.repository.name }}
     
     - name: Verify CLI works
       run: |
