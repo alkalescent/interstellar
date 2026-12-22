@@ -202,6 +202,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
+      # Each platform holds other libraries, so one failure leaves the rest running
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         # The release's portable file and its fast folder
