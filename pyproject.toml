@@ -26,7 +26,7 @@ dependencies = [
     # typer 0.29 requires pydantic, whose core is a compiled library. With an
     # earlier typer, every package installed at runtime is pure Python
     # (tests/test_lock.py).
-    "typer>=0.20.1,<0.29",
+    "typer>=0.20.1,<0.30",
 ]
 
 [project.urls]
