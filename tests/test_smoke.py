@@ -1,9 +1,10 @@
-"""Tests for the EXPECTED_VERSION check in tests/smoke.py."""
+"""Tests for the version and frozen share checks in tests/smoke.py."""
 
 import sys
 
 import pytest
 import smoke
+import test_compat
 
 # Stands in for the CLI: prints v1.2.3 whatever arguments follow
 FAKE_CLI = [sys.executable, "-c", "print('v1.2.3')"]
@@ -55,3 +56,19 @@ class TestSmokeVersion:
         monkeypatch.setenv("EXPECTED_VERSION", "v")
         with pytest.raises(AssertionError, match="!= expected v$"):
             smoke.test_version(FAKE_CLI)
+
+
+class TestSmokeFrozenShares:
+    """Tests for smoke.test_frozen_shares."""
+
+    def test_shares_match_the_fixture(self) -> None:
+        """Test the smoke test's copy equals the set frozen in test_compat.py."""
+        assert smoke.FROZEN_SHARES == test_compat.MASTER_SHARES_2_OF_3[:2]
+        assert smoke.FROZEN_MNEMONIC == test_compat.MNEMONIC
+        assert smoke.FROZEN_ADDRESS == test_compat.ADDRESS
+
+    def test_other_mnemonic_fails(self) -> None:
+        """Test a command that recovers another mnemonic fails."""
+        output = '{"mnemonic": "zoo", "eth_addr": "0x0"}'
+        with pytest.raises(AssertionError, match="frozen shares should recover"):
+            smoke.test_frozen_shares([sys.executable, "-c", f"print({output!r})"])
