@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from typing import Any
 
 from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
@@ -178,6 +179,33 @@ class TestDeconstruct:
         finally:
             os.unlink(temp_file)
 
+    def test_from_file_refuses_partial_reads(self, tmp_path: Path) -> None:
+        """Test a file is refused unless it is one mnemonic on one line.
+
+        The first 12 words of this 24-word mnemonic are valid by themselves,
+        so reading part of the file would back up another wallet.
+        """
+        first = "abandon " * 11 + "about"
+        second = "abandon " * 11 + "almost"
+        assert self.bip39.mnemo.check(first)
+        assert self.bip39.mnemo.check(f"{first} {second}")
+        seed = tmp_path / "seed.txt"
+
+        for text in (
+            f"{first}\n{second}\n",
+            f"{first}, {second}\n",
+            f"{first}\n\n{first}\n",
+            f"{first},\n",
+        ):
+            seed.write_text(text)
+            result = runner.invoke(app, ["deconstruct", "--filename", str(seed)])
+
+            assert result.exit_code == 2
+            assert "one mnemonic, with all its words on one line" in plain_output(
+                result
+            )
+            assert "abandon" not in plain_output(result)
+
     def test_irregular_whitespace_and_case(self) -> None:
         """Test a mnemonic with extra spaces and capitals is accepted."""
         words = self.mnemo_24.split()
@@ -211,6 +239,7 @@ class TestDeconstruct:
 
         assert result.exit_code == 0
         assert "BIP39 mnemonic" in result.stderr
+        assert "Read 24 words" in result.stderr
         assert self.mnemo_24 not in result.output
         output = json.loads(result.stdout)
         assert output["standard"] == "SLIP39"

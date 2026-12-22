@@ -146,7 +146,10 @@ def deconstruct(
         ),
     ] = "",
     filename: Annotated[
-        str, typer.Option("--filename", "-f", help="File containing the BIP39 mnemonic")
+        str,
+        typer.Option(
+            "--filename", "-f", help="File holding the BIP39 mnemonic on one line"
+        ),
     ] = "",
     standard: Annotated[
         str, typer.Option("--standard", "-s", help="Output format: 'BIP39' or 'SLIP39'")
@@ -185,13 +188,22 @@ def deconstruct(
         )
     if not mnemonic and filename:
         try:
-            mnemos = cli.get_mnemos(filename)
-            if mnemos and mnemos[0]:
-                mnemonic = mnemos[0][0]
+            mnemos = [part for row in cli.get_mnemos(filename) for part in row]
         except FileNotFoundError:
             raise typer.BadParameter(f"File not found: {filename}") from None
+        # Part of a longer mnemonic can be a valid mnemonic of another wallet,
+        # so refuse the file over guessing which of its words belong together
+        if len(mnemos) > 1:
+            raise typer.BadParameter(
+                "The file must hold one mnemonic, with all its words on one line, "
+                f"no commas, and no other text: {filename}"
+            )
+        mnemonic = "".join(mnemos)
     elif not mnemonic:
         mnemonic = typer.prompt("BIP39 mnemonic", hide_input=True, err=True)
+        # The prompt ends at the first line break, and hidden input gives no
+        # other sign that the rest of a pasted mnemonic was left out
+        typer.echo(f"Read {len(mnemonic.split())} words", err=True)
     mnemonic = cli.normalize(mnemonic)
     if not mnemonic:
         raise typer.BadParameter("Mnemonic is required")
