@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
+from mnemonic import Mnemonic
 from packaging.version import parse as parse_version
 from shamir_mnemonic import generate_mnemonics
 from typer.testing import CliRunner
@@ -25,8 +26,8 @@ def plain_output(result: Any) -> str:
     return " ".join(text.replace("│", " ").split())
 
 
-def assert_success_with_json(result: Any) -> dict[str, Any]:
-    """Assert command succeeded and return parsed JSON output."""
+def assert_success_with_json(result: Any) -> Any:
+    """Assert command succeeded and return its JSON: a list for BIP39 parts."""
     assert result.exit_code == 0
     return json.loads(result.stdout)
 
@@ -221,9 +222,11 @@ class TestDeconstruct:
             assert "abandon" not in plain_output(result)
 
     def test_irregular_whitespace_and_case(self) -> None:
-        """Test a mnemonic with extra spaces and capitals is accepted."""
+        """Test a mnemonic with capitals and any kind of space is accepted."""
         words = self.mnemo_24.split()
-        messy = "  " + "  ".join(words[:12]).upper() + "\t" + " ".join(words[12:]) + " "
+        # Ideographic and no-break spaces come from phone keyboards and web pages
+        messy = "  " + "\u3000".join(words[:12]).upper() + "\u00a0\t"
+        messy += "  ".join(words[12:]) + " "
 
         result = runner.invoke(
             app, ["deconstruct", "--mnemonic", messy, "--standard", "BIP39"]
@@ -265,15 +268,16 @@ class TestDeconstruct:
             app, ["deconstruct", "--mnemonic", self.mnemo_24, "--standard", "INVALID"]
         )
 
-        assert result.exit_code != 0
-        # Error is raised as exception, check the exception
-        assert result.exception is not None
+        assert result.exit_code == 2
+        assert "Standard must be either" in plain_output(result)
 
     def test_missing_mnemonic(self) -> None:
-        """Test deconstruction without mnemonic or file."""
-        result = runner.invoke(app, ["deconstruct"])
+        """Test a blank mnemonic is a usage error, and a closed prompt aborts."""
+        result = runner.invoke(app, ["deconstruct", "--mnemonic", "  "])
 
-        assert result.exit_code != 0
+        assert result.exit_code == 2
+        assert "Mnemonic is required" in plain_output(result)
+        assert runner.invoke(app, ["deconstruct"]).exit_code == 1
 
 
 class TestReconstruct:
@@ -483,21 +487,24 @@ class TestReconstruct:
             assert result.exit_code == 0
             assert result.stderr == ""
 
-    def test_address_mismatch_swapped_groups(self) -> None:
-        """Test --address fails when the groups are swapped."""
+    @pytest.mark.parametrize("order", [(1, 0), (0, 0)])
+    def test_address_mismatch_groups(self, order: tuple[int, int]) -> None:
+        """Test --address fails when groups are swapped or one is repeated."""
         bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
-        shares_group1 = self.slip39.deconstruct(bip_parts[0], required=2, total=3)
-        shares_group2 = self.slip39.deconstruct(bip_parts[1], required=2, total=3)
-        swapped = f"{shares_group2[0]},{shares_group2[1]};{shares_group1[0]},{shares_group1[1]}"
+        groups = [
+            ",".join(self.slip39.deconstruct(part, required=2, total=3)[:2])
+            for part in bip_parts
+        ]
+        shares_str = ";".join(groups[index] for index in order)
         address = self.bip39.eth(self.mnemo_24)
 
         result = runner.invoke(
-            app, ["reconstruct", "--shares", swapped, "--address", address]
+            app, ["reconstruct", "--shares", shares_str, "--address", address]
         )
 
         assert result.exit_code == 2
         assert "does not derive --address" in plain_output(result)
-        wrong = self.bip39.reconstruct([bip_parts[1], bip_parts[0]])
+        wrong = self.bip39.reconstruct([bip_parts[index] for index in order])
         assert wrong not in plain_output(result)
 
     def test_address_mismatch_swapped_parts(self) -> None:
@@ -527,15 +534,19 @@ class TestReconstruct:
             app, ["reconstruct", "--shares", "dummy", "--standard", "INVALID"]
         )
 
-        assert result.exit_code != 0
-        # Error is raised as exception
-        assert result.exception is not None
+        assert result.exit_code == 2
+        assert "Standard must be either" in plain_output(result)
 
-    def test_missing_shares(self) -> None:
-        """Test reconstruction without shares or file."""
-        result = runner.invoke(app, ["reconstruct"])
+    def test_missing_shares(self, tmp_path: Path) -> None:
+        """Test a blank file is a usage error, and a closed prompt aborts."""
+        blank = tmp_path / "blank.txt"
+        blank.write_text("\n  \n")
 
-        assert result.exit_code != 0
+        result = runner.invoke(app, ["reconstruct", "--filename", str(blank)])
+
+        assert result.exit_code == 2
+        assert "Shares are required" in plain_output(result)
+        assert runner.invoke(app, ["reconstruct"]).exit_code == 1
 
     @pytest.mark.parametrize(
         ("standard", "limit", "place"),
@@ -576,6 +587,48 @@ class TestRoundtrip:
         """Setup test fixtures."""
         self.bip39 = BIP39()
         self.mnemo_24 = self.bip39.generate(WORDS_24)
+
+    @pytest.mark.parametrize("digits", [False, True])
+    @pytest.mark.parametrize("standard", ["SLIP39", "BIP39"])
+    @pytest.mark.parametrize("words", [12, 15, 18, 21, 24])
+    def test_every_word_count(self, words: int, standard: str, digits: bool) -> None:
+        """Test each mnemonic length returns whole, in both formats."""
+        mnemo = self.bip39.generate(words)
+        flags = ["--standard", standard] + (["--digits"] if digits else [])
+        split = SPLIT_PARTS if words == WORDS_24 else 1
+
+        output = assert_success_with_json(
+            runner.invoke(app, ["deconstruct", "--mnemonic", mnemo, *flags])
+        )
+        if standard == "SLIP39":
+            assert output["split"] == len(output["shares"]) == split
+            shares = ";".join(",".join(group[:2]) for group in output["shares"])
+        else:
+            assert len(output) == split
+            shares = ",".join(part["mnemonic"] for part in output)
+        assert re.fullmatch(r"[\d ,;]+" if digits else r"[a-z ,;]+", shares)
+
+        output = assert_success_with_json(
+            runner.invoke(app, ["reconstruct", "--shares", shares, *flags])
+        )
+        assert output["mnemonic"] == mnemo
+        assert output["eth_addr"] == self.bip39.eth(mnemo)
+
+    @pytest.mark.parametrize(("required", "total"), [(2, 2), (16, 16)])
+    def test_edge_thresholds(self, required: int, total: int) -> None:
+        """Test the smallest and the largest M-of-N split."""
+        options = ["--required", str(required), "--total", str(total)]
+        output = assert_success_with_json(
+            runner.invoke(app, ["deconstruct", "--mnemonic", self.mnemo_24, *options])
+        )
+        assert [len(group) for group in output["shares"]] == [total, total]
+
+        shares = ";".join(",".join(group[:required]) for group in output["shares"])
+        output = assert_success_with_json(
+            runner.invoke(app, ["reconstruct", "--shares", shares])
+        )
+        assert output["mnemonic"] == self.mnemo_24
+        assert output["required"] == required
 
     def test_default_2of3(self) -> None:
         """Test full roundtrip with default 2-of-3 threshold."""
@@ -1043,17 +1096,22 @@ class TestErrors:
             assert "File not found" in plain_output(result)
 
     def test_invalid_mnemonic(self) -> None:
-        """Test a mnemonic with a bad checksum fails without echoing it."""
-        words = self.mnemo_24.split()
-        words[-1] = next(w for w in self.bip39.words if w != words[-1])
-        bad_mnemonic = " ".join(words)
-        assert not self.bip39.mnemo.check(bad_mnemonic)
+        """Test a bad checksum or another language fails, printing no mnemonic."""
+        start = self.mnemo_24.rsplit(" ", 1)[0]
+        bad_checksum = next(
+            mnemonic
+            for mnemonic in (f"{start} {word}" for word in self.bip39.words)
+            if not self.bip39.mnemo.check(mnemonic)
+        )
+        japanese = Mnemonic("japanese").generate(128)
 
-        result = runner.invoke(app, ["deconstruct", "--mnemonic", bad_mnemonic])
+        for mnemonic in (bad_checksum, japanese):
+            result = runner.invoke(app, ["deconstruct", "--mnemonic", mnemonic])
 
-        assert result.exit_code == 2
-        assert "Invalid BIP39 mnemonic" in plain_output(result)
-        assert bad_mnemonic not in plain_output(result)
+            assert result.exit_code == 2
+            output = plain_output(result)
+            assert "Invalid BIP39 mnemonic" in output
+            assert " ".join(mnemonic.split()[:3]) not in output
 
     def test_mistyped_share(self) -> None:
         """Test a mistyped share word fails without printing the shares."""
@@ -1070,6 +1128,37 @@ class TestErrors:
         assert "The shares in group 2 do not recover" in plain_output(result)
         assert "notaword" not in plain_output(result)
         assert group2[1] not in plain_output(result)
+
+    def test_wrong_set_of_shares(self) -> None:
+        """Test shares that are missing, extra, or mixed up fail by group.
+
+        A separator with nothing after it is refused as well: it can stand for
+        a group that was left out, and the first group alone recovers a valid
+        12-word mnemonic.
+        """
+        first, second = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
+        a1, a2, a3 = self.slip39.deconstruct(first, required=2, total=3)
+        b1, b2, _ = self.slip39.deconstruct(second, required=2, total=3)
+        other_split = self.slip39.deconstruct(first, required=2, total=3)[1]
+
+        for shares, group in (
+            (f"{a1};{b1},{b2}", 1),
+            (f"{a1},{a2},{a3};{b1},{b2}", 1),
+            (f"{a1},{a1};{b1},{b2}", 1),
+            (f"{a1},{other_split};{b1},{b2}", 1),
+            (f"{a1},{a2};{b1},{a3}", 2),
+            (f"{a1},{a2};{b1},{b2},", 2),
+            (f"{a1},{a2};", 2),
+            (f"{a1},{a2};{b1},{b2};", 3),
+        ):
+            result = runner.invoke(app, ["reconstruct", "--shares", shares])
+
+            assert result.exit_code == 2
+            output = plain_output(result)
+            assert f"The shares in group {group} do not recover" in output
+            assert not any(
+                share in output for share in (a1, a2, a3, b1, b2, other_split)
+            )
 
     def test_secret_of_another_size(self) -> None:
         """Test another tool's shares are refused if no mnemonic fits them."""
