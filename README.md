@@ -11,7 +11,7 @@ A command-line tool for managing cryptocurrency mnemonics using BIP39 and SLIP39
 
 - **BIP39 Support**: Validate and split BIP39 mnemonic phrases
 - **SLIP39 Support**: Create Shamir Secret Sharing (SLIP39) shares from mnemonics
-- **Flexible Splitting**: Deconstruct 24-word mnemonics into multiple 12-word parts
+- **Splitting**: Deconstruct a 24-word mnemonic into two 12-word parts, each with its own checksum
 - **Share Reconstruction**: Reconstruct mnemonics from SLIP39 shares with threshold requirements
 - **Digit Mode**: Convert mnemonics to/from numeric format for easier backup (1-indexed: BIP39 uses 1-2048, SLIP39 uses 1-1024)
 - **Address Check**: Confirm a reconstructed mnemonic against the Ethereum address recorded when it was deconstructed
@@ -59,17 +59,14 @@ brew install alkalescent/tap/interstellar
 ### PyPI (Recommended)
 
 ```bash
-uv pip install interstellar
+uv tool install interstellar
 ```
 
-After installation, use either the command directly or as a Python module:
+Then check the command. If your shell does not find it, run `uv tool update-shell` and open a new terminal.
 
 ```bash
-# Direct command
+interstellar version
 interstellar --help
-
-# As Python module (if direct command not in PATH)
-uv run python -m interstellar --help
 ```
 
 ### From Source
@@ -80,18 +77,25 @@ Clone the repository and install in development mode:
 git clone https://github.com/alkalescent/interstellar.git
 cd interstellar
 make install DEV=1  # Install with dev dependencies
+uv run interstellar --help
 ```
 
 ### Pre-built Binaries
 
 Download from [GitHub Releases](https://github.com/alkalescent/interstellar/releases):
 
-| Variant | Description | Startup | Format |
-|---------|-------------|---------|--------|
-| **Portable** | Single file, no installation needed | ~10 sec | `interstellar-{os}-portable` |
-| **Fast** | Optimized for speed | ~1 sec | `interstellar-{os}-fast.tar.gz` |
+| Variant | Description | Format |
+|---------|-------------|--------|
+| **Portable** | Single file that unpacks itself to a temporary folder at each start | `interstellar-{os}-portable` (`.exe` on Windows) |
+| **Fast** | Folder that starts without unpacking | `interstellar-{os}-fast.tar.gz` |
 
 > **Note**: In the filenames and commands, replace `{os}` with your operating system (e.g., `linux`, `macos`). The examples below use `linux`. For Windows, you may need to use a tool like 7-Zip to extract `.tar.gz` archives.
+
+Check a download against the release's `SHA256SUMS` before you run it, or check its build attestation with the [GitHub CLI](https://cli.github.com/):
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+gh attestation verify interstellar-linux-portable -R alkalescent/interstellar
+```
 
 For **Portable**, download and run directly:
 ```bash
@@ -107,16 +111,17 @@ tar -xzf interstellar-linux-fast.tar.gz
 
 ### Build from Source
 
-Build your own binaries using [Nuitka](https://nuitka.net/):
+Build your own binaries using [Nuitka](https://nuitka.net/), which needs a C compiler:
 
 ```bash
 git clone https://github.com/alkalescent/interstellar.git
 cd interstellar
+make install DEV=1  # Install with dev dependencies, which include Nuitka
 
-# Build portable (single file, slower startup)
+# Build portable, a single file: ./interstellar
 MODE=onefile make build
 
-# Build fast (directory, faster startup)
+# Build fast, a folder: ./cli.dist/interstellar
 MODE=standalone make build
 ```
 
@@ -151,11 +156,11 @@ interstellar deconstruct --mnemonic "your 24 word mnemonic phrase here..."
 - `--mnemonic`: BIP39 mnemonic to deconstruct, saved in shell history (default: empty, prompts unless `--filename` is given)
 - `--filename`: File holding the BIP39 mnemonic on one line (default: empty)
 - `--standard`: Output format: `BIP39` or `SLIP39` (default: `SLIP39`)
-- `--required`: Required shares for SLIP39 reconstruction (default: `2`)
-- `--total`: Total SLIP39 shares to generate (default: `3`)
+- `--required`: SLIP39 shares needed from each group to reconstruct (default: `2`)
+- `--total`: SLIP39 shares to make for each group (default: `3`)
 - `--digits`: Output numeric format instead of words (default: `false`)
 
-For SLIP39, `--required` and `--total` take 1 of 1, or M of N with 2 <= M <= N <= 16.
+For SLIP39, `--required` and `--total` take 1 of 1, or M of N with 2 <= M <= N <= 16. `--help` lists the short form of each option.
 
 **Output Format (JSON):**
 
@@ -205,7 +210,7 @@ Reconstruct a BIP39 mnemonic from shares or parts.
 interstellar reconstruct --address 0x...
 ```
 
-With neither `--shares` nor `--filename`, the command prompts for the shares and hides what you type. Separate shares with commas and groups with semicolons.
+With neither `--shares` nor `--filename`, the command prompts for the shares and hides what you type. Separate shares with commas and groups with semicolons. Give each group exactly its required number of shares: two for 2-of-3, even when you have all three.
 
 **From file:**
 ```bash
@@ -222,7 +227,7 @@ interstellar reconstruct --shares "group1_share1,group1_share2;group2_share1,gro
 - `--filename`: File containing shares, one group per line with commas between shares (default: empty)
 - `--standard`: Input format: `BIP39` or `SLIP39` (default: `SLIP39`)
 - `--digits`: Input is in numeric format (default: `false`)
-- `--address`: The `eth_addr` that `deconstruct` printed (default: empty, no check)
+- `--address`: The full mnemonic's `eth_addr`, which `deconstruct` prints with SLIP39 shares (default: empty, no check)
 
 Groups and parts must all be there, in their original order. Swapped ones, or one half by itself, still form a valid mnemonic of a different wallet, and so does a 12-word part with a mistyped word one time in 16. Pass `--address` to make the command fail when the recovered mnemonic derives a different address. Without it, the command prints a warning to stderr.
 
@@ -268,10 +273,10 @@ group1_share1,group1_share2
 group2_share1,group2_share2
 ```
 
-For example, with a 2-of-3 SLIP39 scheme split into 2 BIP39 parts:
+For example, with a 24-word mnemonic split 2-of-3. All shares of one group start with the same three words:
 ```
-academic acid ... (20 words),academic always ... (20 words)
-academic arcade ... (20 words),academic axes ... (20 words)
+database scared academic acid ... (20 words),database scared academic always ... (20 words)
+pharmacy spew academic acid ... (20 words),pharmacy spew academic agency ... (20 words)
 ```
 
 ### Command-Line Format
@@ -283,7 +288,7 @@ When using `--shares` or the prompt:
 
 ### JSON Output
 
-All commands output JSON for easy parsing and piping:
+`deconstruct` and `reconstruct` print JSON to stdout, and prompts and warnings to stderr:
 
 ```bash
 # Extract just the shares
@@ -292,9 +297,14 @@ interstellar deconstruct --filename seed.txt | jq -r '.shares'
 # Extract the reconstructed mnemonic
 interstellar reconstruct --filename shares.txt | jq -r '.mnemonic'
 
-# Save output to file (the prompt still shows in the terminal)
+# Save output to a file that only you can read (the prompt still shows in the terminal)
+umask 077
 interstellar deconstruct > output.json
 ```
+
+### Exit Codes
+
+A command exits with 0 on success and with 2 when an option or an input is wrong. The error names the problem without printing the mnemonic or the shares. Closing a prompt exits with 1.
 
 ## 🧪 Testing
 
@@ -316,10 +326,12 @@ uv run python -m pytest --cov --cov-report=term-missing --cov-fail-under=90
 - Never share your seed phrase or private keys
 - Store mnemonic backups securely in multiple physical locations
 - SLIP39 shares should be distributed to different secure locations
+- A 24-word mnemonic is split into two halves of 128 bits. Whoever holds a 12-word part, or enough shares of one group, knows that half, and only the other half still protects the wallet, as strongly as a 12-word mnemonic would
 - Use the digit format for metal plate backups or other durable storage
 - Always verify reconstructed mnemonics match the original, for example with `reconstruct --address`
 - Give mnemonics and shares at the prompt or with `--filename`: `--mnemonic` and `--shares` save them in shell history and show them in the process list
 - Passphrases are unsupported. SLIP39 shares made with a passphrase in another tool, such as a hardware wallet, recover to a different mnemonic here with no error, and `eth_addr` is always derived without a BIP39 passphrase
+- Shares made here hold the mnemonic's BIP39 entropy. A wallet that supports SLIP39, such as a hardware wallet, uses the secret in the shares [as its BIP32 seed](https://github.com/satoshilabs/slips/blob/master/slip-0039.md#specification-for-backing-up-bip-0032-hierarchical-deterministic-wallets), so these shares open a different, empty wallet there. Recover them with this tool and enter the mnemonic instead. Shares made by such a wallet recover here to the mnemonic of a different wallet with no error, even without a passphrase, so never replace them with that mnemonic
 - This tool is for educational and personal use only
 
 ## 🏗️ Architecture
@@ -329,27 +341,29 @@ The CLI consists of the following modules:
 - **`tools.py`**: Core BIP39 and SLIP39 implementation
   - `BIP39` class: Mnemonic generation, validation, splitting
   - `SLIP39` class: Shamir Secret Sharing implementation
-  
+
 - **`cli.py`**: Command-line interface using Typer
   - `deconstruct`: Split mnemonics into parts/shares
   - `reconstruct`: Rebuild mnemonics from parts/shares
 
-- **`test_tools.py`** / **`test_cli.py`**: Comprehensive test suites
-  - BIP39 generation and roundtrip tests
-  - SLIP39 share creation and reconstruction
-  - CLI integration tests
+- **`wallet.py`** / **`keccak.py`**: Ethereum address derivation in pure Python
+
+The tests are in `tests/`, one file per module. `test_compat.py` recovers shares that earlier releases made.
 
 ## 📖 Examples
 
 ### Secure Backup Strategy
 
-1. Generate a 24-word BIP39 mnemonic
+1. Take the 24-word BIP39 mnemonic of your wallet (this tool does not make one)
 2. Split it into 2 parts (two 12-word mnemonics)
 3. Convert each part to SLIP39 shares (2-of-3)
 4. Distribute 6 total shares across secure locations, with a record of the full mnemonic's `eth_addr`
 5. To recover, need 2 shares from each group (4 shares total), in their original order
 
 ```bash
+# Let only you read the files made in this shell
+umask 077
+
 # Deconstruct (outputs JSON)
 interstellar deconstruct \
   --standard SLIP39 \
@@ -359,8 +373,11 @@ interstellar deconstruct \
 # Extract the shares and the address to record
 jq -r '.shares, .eth_addr' shares.json
 
+# Write the first two shares of each group in the input file's format
+jq -r '.shares[] | .[:2] | join(",")' shares.json > shares.txt
+
 # Reconstruct from file and check the address
-interstellar reconstruct --filename backup_shares.txt --standard SLIP39 --address 0x...
+interstellar reconstruct --filename shares.txt --standard SLIP39 --address 0x...
 
 # Or at the hidden prompt
 interstellar reconstruct --standard SLIP39 --address 0x...
@@ -372,12 +389,12 @@ The [Cryptotag Odin 7](https://cryptotag.io/products/odin/) is a titanium hexago
 
 ### Overview
 
-A 24-word BIP39 seed is split into **2 wallet parts** (12 words each), and each part is converted to **3 SLIP39 shares** (20 words each). This creates **6 total shares** that fit perfectly on 6 Odin hexagons, with 1 test hexagon for verification.
+A 24-word BIP39 seed is split into **2 wallet parts** (12 words each), and each part is converted to **3 SLIP39 shares** (20 words each). This creates **6 total shares** that fit on 6 Odin hexagons, with 1 test hexagon for verification. Each part encodes half of the seed's entropy with a checksum of its own, so its words differ from the seed's.
 
 | Wallet Part | Shares | Hexagons |
 |-------------|--------|----------|
-| Wallet 1 (words 1-12) | Share 1, 2, 3 | Hexagons 1-3 |
-| Wallet 2 (words 13-24) | Share 1, 2, 3 | Hexagons 4-6 |
+| Wallet 1 (first half) | Share 1, 2, 3 | Hexagons 1-3 |
+| Wallet 2 (second half) | Share 1, 2, 3 | Hexagons 4-6 |
 | Test | For verification | Hexagon 7 |
 
 ### Store: Creating Shares with --digits
@@ -467,4 +484,4 @@ Ethereum address derivation is pure Python, in `wallet.py` and `keccak.py`.
 
 ## 📄 License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details.

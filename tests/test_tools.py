@@ -1,3 +1,5 @@
+import random
+
 import pytest
 from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
 from shamir_mnemonic.share import Share
@@ -201,6 +203,23 @@ class TestIntegration:
             parts = self.bip39.deconstruct(mnemo, split=SPLIT_PARTS)
             reconstructed = self.bip39.reconstruct(parts)
             assert reconstructed == mnemo
+
+    @pytest.mark.parametrize("size", [16, 20, 24, 28, 32])
+    def test_split_property(self, size: int) -> None:
+        """Test every split joins back whole or is refused, for each entropy size."""
+        rng = random.Random(size)  # The same made-up entropies on every run
+        for _ in range(20):
+            mnemo = self.bip39.mnemo.to_mnemonic(rng.randbytes(size))
+            for split in (1, 2, 4):
+                if split > 1 and (size, split) != (32, 2):
+                    # Each part would fall below BIP39's smallest size, 16 bytes
+                    with pytest.raises(ValueError):
+                        self.bip39.deconstruct(mnemo, split)
+                    continue
+                parts = self.bip39.deconstruct(mnemo, split)
+                assert len(parts) == split
+                assert all(self.bip39.mnemo.check(part) for part in parts)
+                assert self.bip39.reconstruct(parts) == mnemo
 
     def test_slip39_iterations(self) -> None:
         """Test SLIP39 multiple iterations to ensure consistency."""

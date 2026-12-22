@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repo is a Python CLI tool (`interstellar/`) for managing cryptocurrency mnemonics using BIP39 and SLIP39 standards — including generation, splitting, reconstruction, and Shamir secret sharing.
+This repo is a Python CLI tool (`interstellar/`) for managing cryptocurrency mnemonics using BIP39 and SLIP39 standards: splitting, reconstruction, and Shamir secret sharing.
 
 ## CI Checks
 
