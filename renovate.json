@@ -1,0 +1,75 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Monthly updates. Renovate merges those of the actions and the dev tools itself once every check passes, and a person merges those of the packages the tool runs on (README.md, Dependencies).",
+    "GitHub starts scheduled runs hours late, so the window is the whole 1st (UTC). Renovate's default limits are 2 new PRs an hour and 10 open at once, counting those that wait for a person. Either could hold an update for another month, so both are 0, which means none.",
+    "Every update but a security update carries [skip release], so its merge publishes nothing (release.yml). A security update carries [SECURITY] #patch and releases a patch version, since the binaries bundle the locked packages."
+  ],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "schedule": ["* * 1 * *"],
+  "updateNotScheduled": true,
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "platformAutomerge": false,
+  "automergeType": "pr",
+  "rebaseWhen": "behind-base-branch",
+  "commitMessageSuffix": "[skip release]",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": false,
+    "schedule": ["* * 1 * *"]
+  },
+  "vulnerabilityAlerts": {
+    "minimumReleaseAge": "7 days",
+    "commitMessageSuffix": "[SECURITY] #patch"
+  },
+  "packageRules": [
+    {
+      "description": "Every minor, patch, pin, and digest update in one PR, merged once its checks pass.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "groupName": "monthly updates",
+      "automerge": true
+    },
+    {
+      "description": "Outside the dev group, a person merges every update, security updates included, since the tool handles seed phrases. That covers the runtime packages and those found only in uv.lock. They have a group of their own, since Renovate merges a group only when it may merge every update in it.",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["!dependency-groups"],
+      "groupName": "runtime packages",
+      "automerge": false
+    },
+    {
+      "description": [
+        "typer stays below 0.29, as pyproject.toml bounds it. 0.29 requires pydantic, whose core is a compiled library, and every package the tool runs on is pure Python (tests/test_lock.py).",
+        "Remove this rule and that bound together once a typer release requires no compiled package. Until then a security fix that exists only in 0.29 or later opens no PR, and a person reads typer's alerts."
+      ],
+      "matchPackageNames": ["typer"],
+      "allowedVersions": "<0.29"
+    },
+    {
+      "description": "ruff and ty share a PR of their own, since a new release can report code that passed before and would hold up the rest.",
+      "matchDepNames": ["ruff", "ty"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "ruff and ty"
+    },
+    {
+      "description": "uv refreshes the lock file under its own seven days ([tool.uv] exclude-newer in pyproject.toml), which Renovate cannot age.",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null,
+      "prBodyNotes": ["This can move the packages the tool runs on. Read the release notes of those that moved in `uv.lock` before merging, since the tool handles seed phrases."]
+    },
+    {
+      "description": "Renovate never merges a major. Each has its own PR, unless its packages share a group.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "Python's next minor in .python-version and the workflows, in one PR that a person merges.",
+      "matchDepNames": ["python"],
+      "groupName": "Python",
+      "automerge": false,
+      "prBodyNotes": ["The formula template, the test matrix, and the ruff and ty settings in `pyproject.toml` name the Python version too, and `licenses/` holds the license page of each. Renovate does not change them."]
+    }
+  ]
+}

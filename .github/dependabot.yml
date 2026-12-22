@@ -5,6 +5,9 @@ updates:
     schedule:
       # Moves the pinned action SHAs in .github/workflows
       interval: "monthly"
+    cooldown:
+      # The wait renovate.json asks for; Dependabot's own default is 3 days
+      default-days: 7
     groups:
       # Each merge to master cuts a release, so minor and patch updates share
       # one pull request; each major update still gets its own
@@ -16,6 +19,13 @@ updates:
     directory: "/" # Location of pyproject.toml and uv.lock
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
+    ignore:
+      # typer 0.29 requires pydantic, whose core is a compiled library
+      # (tests/test_lock.py)
+      - dependency-name: "typer"
+        versions: [">=0.29"]
     groups:
       uv:
         patterns: ["*"]

@@ -486,6 +486,16 @@ interstellar reconstruct --filename shares.txt --digits --address 0x...
 
 Ethereum address derivation is pure Python, in `wallet.py` and `keccak.py`.
 
+[Renovate](https://docs.renovatebot.com/) keeps the packages and the GitHub Actions current. `.github/workflows/renovate.yml` runs it daily, after each run that passes on one of its branches, and on dispatch. It uses a GitHub App's token (the secrets `RENOVATE_APP_ID` and `RENOVATE_APP_PRIVATE_KEY`), and ends with a notice until both exist. `renovate.json` holds the rules:
+
+- **Schedule**: pull requests open on the 1st of the month (UTC), and rebase and merge on any day
+- **Release Age**: a release waits 7 days, also in a lock refresh (`exclude-newer` in `pyproject.toml`)
+- **Renovate Merges**: minor, patch, and digest updates of the Actions and nuitka in one pull request, and ruff and ty in another, each once every check passes
+- **A Person Merges**: the packages the tool runs on, since it handles seed phrases. They move in the monthly `uv.lock` refresh, with everything they bring in, and in security updates. Also majors, and Python's next minor, whose pull request names the places Renovate does not change
+- **typer**: stays below 0.29, which requires pydantic and its compiled core, so every package installed at runtime is pure Python (`tests/test_lock.py`). The bound goes once a typer release requires no compiled package
+- **Checks**: Test, Smoke Binary, and Smoke Homebrew. The jobs that hold a write token or TestPyPI access skip Renovate's branches
+- **Releases**: an update's commit ends with `[skip release]`, so merging it publishes no version, and the next release carries it. A security update releases a patch version, and needs the repository's Dependabot alerts on
+
 ## 📄 License
 
 MIT License. See [LICENSE](LICENSE) for details.
