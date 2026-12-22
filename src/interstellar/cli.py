@@ -339,6 +339,11 @@ def reconstruct(
                     f"The shares in group {gidx + 1} do not recover a secret: "
                     "check each word and the number of shares"
                 ) from None
+            except ValueError:
+                raise typer.BadParameter(
+                    f"The secret in group {gidx + 1} is not the size of a BIP39 "
+                    "mnemonic, so it cannot become one"
+                ) from None
     else:  # BIP39
         reconstructed_parts = [
             cli.normalize(part) for group in share_groups for part in group

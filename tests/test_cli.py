@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
 from packaging.version import parse as parse_version
+from shamir_mnemonic import generate_mnemonics
 from typer.testing import CliRunner
 
 from interstellar.cli import app
@@ -1069,6 +1070,18 @@ class TestErrors:
         assert "The shares in group 2 do not recover" in plain_output(result)
         assert "notaword" not in plain_output(result)
         assert group2[1] not in plain_output(result)
+
+    def test_secret_of_another_size(self) -> None:
+        """Test another tool's shares are refused if no mnemonic fits them."""
+        shares = generate_mnemonics(1, [(2, 3)], bytes(range(18)))[0]
+
+        result = runner.invoke(app, ["reconstruct", "--shares", ",".join(shares[:2])])
+
+        assert result.exit_code == 2
+        assert "The secret in group 1 is not the size of a BIP39" in plain_output(
+            result
+        )
+        assert shares[0] not in plain_output(result)
 
     def test_invalid_bip39_parts(self) -> None:
         """Test BIP39 parts that do not join fail without printing them."""
