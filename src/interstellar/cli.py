@@ -168,7 +168,7 @@ def deconstruct(
         typer.Option(
             "--required",
             "-r",
-            help="Number of required shares for SLIP39 reconstruction (e.g. 2 of 3)",
+            help="SLIP39 shares needed from each group (the 2 in 2-of-3)",
         ),
     ] = 2,
     total: Annotated[
@@ -176,7 +176,7 @@ def deconstruct(
         typer.Option(
             "--total",
             "-t",
-            help="Number of total shares for SLIP39 reconstruction (e.g. 3 of 3)",
+            help="SLIP39 shares to make for each group (the 3 in 2-of-3)",
         ),
     ] = 3,
     digits: Annotated[
@@ -296,9 +296,9 @@ def reconstruct(
         typer.Option(
             "--address",
             "-a",
-            help="The eth_addr that deconstruct printed. Fails if the recovered "
-            "mnemonic derives a different address, as it does when groups or "
-            "parts are out of order",
+            help="The full mnemonic's eth_addr, which deconstruct prints with "
+            "SLIP39 shares. Fails if the recovered mnemonic derives a different "
+            "address, as it does when groups or parts are out of order",
         ),
     ] = "",
 ) -> None:
