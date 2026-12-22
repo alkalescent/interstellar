@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Renovate's pull requests come from renovate/ branches of this repository, so
+# their runs get its tokens, and they run the code that an update brings. The
+# jobs whose token can write skip them: the QR push, and the TestPyPI upload with
+# its comment. Smoke PyPI, which installs that upload, skips with it. A skipped
+# job counts as passed.
 jobs:
   test:
     name: Test
@@ -16,6 +21,7 @@ jobs:
   qr:
     name: QR Codes
     needs: test
+    if: ${{ !startsWith(github.head_ref, 'renovate/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -54,6 +60,7 @@ jobs:
   version:
     name: Version Preview
     needs: test  # Only run after tests pass
+    if: ${{ !startsWith(github.head_ref, 'renovate/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -198,7 +205,11 @@ jobs:
 
   smoke-binary:
     name: Smoke Binary (${{ matrix.os }}, ${{ matrix.mode }})
-    needs: version
+    needs: [test, version]
+    # Version Preview skips on Renovate's branches, and the binary bundles the
+    # locked dependencies those pull requests change, so it still builds there,
+    # at the stand-in version 0.0.0. A failed Version Preview stops it.
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.version.result == 'success' || (needs.version.result == 'skipped' && startsWith(github.head_ref, 'renovate/'))) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -213,7 +224,7 @@ jobs:
       # binary that fails to build or run there leaves that release without
       # binaries. This builds the release's binaries at the preview version
       # and runs the release's binary smoke on them before merge.
-      SETUPTOOLS_SCM_PRETEND_VERSION: ${{ needs.version.outputs.pypi_version }}
+      SETUPTOOLS_SCM_PRETEND_VERSION: ${{ needs.version.outputs.pypi_version || '0.0.0' }}
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -236,7 +247,7 @@ jobs:
 
     - name: Run smoke tests
       env:
-        EXPECTED_VERSION: v${{ needs.version.outputs.pypi_version }}
+        EXPECTED_VERSION: v${{ needs.version.outputs.pypi_version || '0.0.0' }}
         FOLDER: ${{ matrix.mode == 'standalone' && './cli.dist' || '.' }}
         SUFFIX: ${{ runner.os == 'Windows' && '.exe' || '' }}
       run: make smoke NAME="$FOLDER/${{ github.event.repository.name }}$SUFFIX"
