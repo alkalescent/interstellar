@@ -24,18 +24,33 @@ splits of one secret share no words. What CI can assert instead is the
 contract that direction depends on, which
 test_shares_encode_bip39_entropy_as_the_master_secret and
 test_new_shares_match_master_encoding cover between them.
+
+release_shares.json holds what `interstellar deconstruct` v1.5.1 printed for
+public BIP39 test vectors and counting entropies, covering every mnemonic
+length. Those tests go through the command line, since a change to how it
+reads shares can lose a backup as surely as a change to the cryptography. Do
+not regenerate that file with a later version either.
 """
 
 from __future__ import annotations
 
 import itertools
+import json
+from pathlib import Path
+from typing import Any
 
 import pytest
 from mnemonic import Mnemonic
 from shamir_mnemonic import combine_mnemonics
 from shamir_mnemonic.share import Share
+from typer.testing import CliRunner
 
+from interstellar.cli import app
 from interstellar.tools import BIP39, SLIP39
+
+RELEASE_RECORDS = json.loads(
+    Path(__file__).with_name("release_shares.json").read_text(encoding="utf-8")
+)["records"]
 
 # The standard 12-word BIP39 test mnemonic (128-bit) and its first address.
 MNEMONIC = (
@@ -130,6 +145,51 @@ MASTER_SHARES_24_WORD = (
 def _combinations(shares: tuple[str, ...], threshold: int) -> list[tuple[str, ...]]:
     """Every way of choosing exactly `threshold` shares."""
     return [tuple(c) for c in itertools.combinations(shares, threshold)]
+
+
+def _release_quorums(record: dict[str, Any]) -> list[list[str]]:
+    """Every quorum of a release record, one comma-separated row per group."""
+    output = record["output"]
+    if isinstance(output, list):  # BIP39 parts
+        return [[part["mnemonic"] for part in output]]
+    threshold = int(record["args"].split()[1])
+    groups = [_combinations(tuple(group), threshold) for group in output["shares"]]
+    return [[",".join(combo) for combo in rows] for rows in zip(*groups, strict=True)]
+
+
+@pytest.mark.parametrize("source", ["--shares", "--filename", "prompt"])
+@pytest.mark.parametrize(
+    "record",
+    RELEASE_RECORDS,
+    ids=lambda r: f"{len(r['mnemonic'].split())}-words {r['args']}",
+)
+def test_release_shares_recover(
+    record: dict[str, Any], source: str, tmp_path: Path
+) -> None:
+    """Test every quorum v1.5.1 printed joins to the same words and address."""
+    first = record["output"]
+    if isinstance(first, list):
+        first = first[0]
+    args = ["reconstruct", "--standard", first["standard"]]
+    if first["digits"]:
+        args.append("--digits")
+
+    for rows in _release_quorums(record):
+        given: list[str] = []
+        typed = None
+        if source == "--filename":
+            file = tmp_path / "shares.txt"
+            file.write_text("\n".join(rows) + "\n")
+            given = [source, str(file)]
+        elif source == "--shares":
+            given = [source, ";".join(rows)]
+        else:
+            typed = ";".join(rows) + "\n"
+        result = CliRunner().invoke(app, args + given, input=typed)
+        assert result.exit_code == 0, result.output
+        joined = json.loads(result.stdout)
+        assert joined["mnemonic"] == record["mnemonic"]
+        assert joined["eth_addr"] == record["eth_addr"]
 
 
 @pytest.mark.parametrize(

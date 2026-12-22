@@ -4,10 +4,13 @@ import re
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from typing import Any
 
+import pytest
 from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
 from packaging.version import parse as parse_version
+from shamir_mnemonic import generate_mnemonics
 from typer.testing import CliRunner
 
 from interstellar.cli import app
@@ -178,6 +181,45 @@ class TestDeconstruct:
         finally:
             os.unlink(temp_file)
 
+    def test_from_file_byte_order_mark(self, tmp_path: Path) -> None:
+        """Test a UTF-8 file that starts with a byte order mark is read."""
+        seed = tmp_path / "seed.txt"
+        seed.write_text(self.mnemo_24, encoding="utf-8-sig")
+
+        result = runner.invoke(
+            app, ["deconstruct", "--filename", str(seed), "--standard", "BIP39"]
+        )
+
+        assert result.exit_code == 0
+        assert len(json.loads(result.stdout)) == SPLIT_PARTS
+
+    def test_from_file_refuses_partial_reads(self, tmp_path: Path) -> None:
+        """Test a file is refused unless it is one mnemonic on one line.
+
+        The first 12 words of this 24-word mnemonic are valid by themselves,
+        so reading part of the file would back up another wallet.
+        """
+        first = "abandon " * 11 + "about"
+        second = "abandon " * 11 + "almost"
+        assert self.bip39.mnemo.check(first)
+        assert self.bip39.mnemo.check(f"{first} {second}")
+        seed = tmp_path / "seed.txt"
+
+        for text in (
+            f"{first}\n{second}\n",
+            f"{first}, {second}\n",
+            f"{first}\n\n{first}\n",
+            f"{first},\n",
+        ):
+            seed.write_text(text)
+            result = runner.invoke(app, ["deconstruct", "--filename", str(seed)])
+
+            assert result.exit_code == 2
+            assert "one mnemonic, with all its words on one line" in plain_output(
+                result
+            )
+            assert "abandon" not in plain_output(result)
+
     def test_irregular_whitespace_and_case(self) -> None:
         """Test a mnemonic with extra spaces and capitals is accepted."""
         words = self.mnemo_24.split()
@@ -211,6 +253,7 @@ class TestDeconstruct:
 
         assert result.exit_code == 0
         assert "BIP39 mnemonic" in result.stderr
+        assert "Read 24 words" in result.stderr
         assert self.mnemo_24 not in result.output
         output = json.loads(result.stdout)
         assert output["standard"] == "SLIP39"
@@ -410,6 +453,36 @@ class TestReconstruct:
         assert output["mnemonic"] == self.mnemo_24
         assert output["eth_addr"] == address
 
+    def test_warns_without_address(self) -> None:
+        """Test an unchecked join warns on stderr and leaves stdout as JSON.
+
+        The first group alone recovers a valid 12-word mnemonic, so a join
+        with the second group left out needs the warning too.
+        """
+        bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
+        groups = [
+            ",".join(self.slip39.deconstruct(part, required=2, total=3)[:2])
+            for part in bip_parts
+        ]
+
+        for shares, recovered in (
+            (";".join(groups), self.mnemo_24),
+            (groups[0], bip_parts[0]),
+        ):
+            args = ["reconstruct", "--shares", shares]
+            result = runner.invoke(app, args)
+
+            assert result.exit_code == 0
+            assert "Warning: no --address given" in result.stderr
+            assert recovered not in result.stderr
+            assert json.loads(result.stdout)["mnemonic"] == recovered
+
+            address = self.bip39.eth(recovered)
+            result = runner.invoke(app, [*args, "--address", address])
+
+            assert result.exit_code == 0
+            assert result.stderr == ""
+
     def test_address_mismatch_swapped_groups(self) -> None:
         """Test --address fails when the groups are swapped."""
         bip_parts = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
@@ -464,129 +537,36 @@ class TestReconstruct:
 
         assert result.exit_code != 0
 
-    def test_slip39_digits_zero_index(self) -> None:
-        """Test reconstruction fails with zero index for SLIP39."""
-        # Create fake shares with index 0 (invalid for 1-indexed wordlist)
-        invalid_shares = "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
+    @pytest.mark.parametrize(
+        ("standard", "limit", "place"),
+        [("SLIP39", 1024, "group 1, share 2"), ("BIP39", 2048, "part 2")],
+    )
+    def test_invalid_digit(self, standard: str, limit: int, place: str) -> None:
+        """Test an invalid digit is refused by its place, without echoing it."""
+        for typo in ("0", str(limit + 1), "abc", "1_2", "+3", "\u0663"):
+            args = ["reconstruct", "--digits", "--standard", standard]
+            result = runner.invoke(app, [*args, "--shares", f"1 2 3,1 {typo} 3"])
+
+            assert result.exit_code == 2
+            output = plain_output(result)
+            assert (
+                f"Invalid {standard} digit at {place}, word 2. "
+                f"Must be an integer from 1 to {limit}." in output
+            )
+            assert typo == "0" or typo not in output
+
+    def test_digits_with_leading_zeros(self) -> None:
+        """Test digits padded to one width, as stamped on a plate, are read."""
+        part = self.bip39.generate(12)
+        padded = " ".join(f"{self.bip39.map[word]:04}" for word in part.split())
 
         result = runner.invoke(
-            app, ["reconstruct", "--shares", invalid_shares, "--digits"]
+            app,
+            ["reconstruct", "--digits", "--standard", "BIP39", "--shares", padded],
         )
 
-        assert result.exit_code != 0
-        assert "Invalid SLIP39 word index: 0" in str(
-            result.output
-        ) or "Invalid SLIP39 word index: 0" in str(result.exception)
-
-    def test_slip39_digits_out_of_bounds(self) -> None:
-        """Test reconstruction fails with out-of-bounds index for SLIP39."""
-        # SLIP39 wordlist is 1-1024, so 1025 is out of bounds
-        invalid_shares = "1025 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
-
-        result = runner.invoke(
-            app, ["reconstruct", "--shares", invalid_shares, "--digits"]
-        )
-
-        assert result.exit_code != 0
-        assert "Invalid SLIP39 word index: 1025" in str(
-            result.output
-        ) or "Invalid SLIP39 word index: 1025" in str(result.exception)
-
-    def test_bip39_digits_zero_index(self) -> None:
-        """Test reconstruction fails with zero index for BIP39."""
-        # Create fake BIP39 parts with index 0 (invalid)
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write("0 1 2 3 4 5 6 7 8 9 10 11\n")
-            f.write("1 2 3 4 5 6 7 8 9 10 11 12\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app,
-                [
-                    "reconstruct",
-                    "--filename",
-                    temp_file,
-                    "--standard",
-                    "BIP39",
-                    "--digits",
-                ],
-            )
-
-            assert result.exit_code != 0
-            assert "Invalid BIP39 word index: 0" in str(
-                result.output
-            ) or "Invalid BIP39 word index: 0" in str(result.exception)
-        finally:
-            os.unlink(temp_file)
-
-    def test_bip39_digits_out_of_bounds(self) -> None:
-        """Test reconstruction fails with out-of-bounds index for BIP39."""
-        # BIP39 wordlist is 1-2048, so 2049 is out of bounds
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write("2049 1 2 3 4 5 6 7 8 9 10 11\n")
-            f.write("1 2 3 4 5 6 7 8 9 10 11 12\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app,
-                [
-                    "reconstruct",
-                    "--filename",
-                    temp_file,
-                    "--standard",
-                    "BIP39",
-                    "--digits",
-                ],
-            )
-
-            assert result.exit_code != 0
-            assert "Invalid BIP39 word index: 2049" in str(
-                result.output
-            ) or "Invalid BIP39 word index: 2049" in str(result.exception)
-        finally:
-            os.unlink(temp_file)
-
-    def test_slip39_digits_invalid_non_integer(self) -> None:
-        """Test reconstruction fails with non-integer string for SLIP39."""
-        invalid_shares = "1 2 3 abc 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
-
-        result = runner.invoke(
-            app, ["reconstruct", "--shares", invalid_shares, "--digits"]
-        )
-
-        assert result.exit_code != 0
-        assert "Invalid SLIP39 digit: 'abc'" in str(
-            result.output
-        ) or "Invalid SLIP39 digit: 'abc'" in str(result.exception)
-
-    def test_bip39_digits_invalid_non_integer(self) -> None:
-        """Test reconstruction fails with non-integer string for BIP39."""
-        with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
-            f.write("1 2 3 xyz 5 6 7 8 9 10 11 12\n")
-            f.write("1 2 3 4 5 6 7 8 9 10 11 12\n")
-            temp_file = f.name
-
-        try:
-            result = runner.invoke(
-                app,
-                [
-                    "reconstruct",
-                    "--filename",
-                    temp_file,
-                    "--standard",
-                    "BIP39",
-                    "--digits",
-                ],
-            )
-
-            assert result.exit_code != 0
-            assert "Invalid BIP39 digit: 'xyz'" in str(
-                result.output
-            ) or "Invalid BIP39 digit: 'xyz'" in str(result.exception)
-        finally:
-            os.unlink(temp_file)
+        assert result.exit_code == 0
+        assert json.loads(result.stdout)["mnemonic"] == part
 
 
 class TestRoundtrip:
@@ -1044,6 +1024,24 @@ class TestErrors:
             assert "--required and --total must be" in plain_output(result)
             assert self.mnemo_24 not in plain_output(result)
 
+    def test_unreadable_files(self, tmp_path: Path) -> None:
+        """Test a file that is not UTF-8 text is refused by both commands."""
+        utf_16 = tmp_path / "utf-16.txt"
+        utf_16.write_text(self.mnemo_24, encoding="utf-16")
+
+        for command in ("deconstruct", "reconstruct"):
+            for path in (utf_16, tmp_path):
+                result = runner.invoke(app, [command, "--filename", str(path)])
+
+                assert result.exit_code == 2
+                assert "Cannot read a UTF-8 text file" in plain_output(result)
+
+            missing = str(tmp_path / "missing.txt")
+            result = runner.invoke(app, [command, "--filename", missing])
+
+            assert result.exit_code == 2
+            assert "File not found" in plain_output(result)
+
     def test_invalid_mnemonic(self) -> None:
         """Test a mnemonic with a bad checksum fails without echoing it."""
         words = self.mnemo_24.split()
@@ -1072,6 +1070,18 @@ class TestErrors:
         assert "The shares in group 2 do not recover" in plain_output(result)
         assert "notaword" not in plain_output(result)
         assert group2[1] not in plain_output(result)
+
+    def test_secret_of_another_size(self) -> None:
+        """Test another tool's shares are refused if no mnemonic fits them."""
+        shares = generate_mnemonics(1, [(2, 3)], bytes(range(18)))[0]
+
+        result = runner.invoke(app, ["reconstruct", "--shares", ",".join(shares[:2])])
+
+        assert result.exit_code == 2
+        assert "The secret in group 1 is not the size of a BIP39" in plain_output(
+            result
+        )
+        assert shares[0] not in plain_output(result)
 
     def test_invalid_bip39_parts(self) -> None:
         """Test BIP39 parts that do not join fail without printing them."""

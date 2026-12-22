@@ -135,7 +135,7 @@ Split a BIP39 mnemonic into multiple parts or SLIP39 shares.
 interstellar deconstruct
 ```
 
-With neither `--mnemonic` nor `--filename`, the command prompts for the mnemonic and hides what you type. The prompt reads from the terminal, so pass a file with `--filename` instead of piping it in.
+With neither `--mnemonic` nor `--filename`, the command prompts for the mnemonic and hides what you type. The prompt reads from the terminal, so pass a file with `--filename` instead of piping it in. It reads one line and then prints how many words it read. Check that number: a 24-word mnemonic pasted as two lines is read as 12 words, and those can be a valid mnemonic of a different wallet.
 
 **From file:**
 ```bash
@@ -151,7 +151,7 @@ interstellar deconstruct --mnemonic "your 24 word mnemonic phrase here..."
 
 **Options:**
 - `--mnemonic`: BIP39 mnemonic to deconstruct, saved in shell history (default: empty, prompts unless `--filename` is given)
-- `--filename`: File containing the BIP39 mnemonic (default: empty)
+- `--filename`: File holding the BIP39 mnemonic on one line (default: empty)
 - `--standard`: Output format: `BIP39` or `SLIP39` (default: `SLIP39`)
 - `--required`: Required shares for SLIP39 reconstruction (default: `2`)
 - `--total`: Total SLIP39 shares to generate (default: `3`)
@@ -226,7 +226,7 @@ interstellar reconstruct --shares "group1_share1,group1_share2;group2_share1,gro
 - `--digits`: Input is in numeric format (default: `false`)
 - `--address`: The `eth_addr` that `deconstruct` printed (default: empty, no check)
 
-Groups and parts must stay in their original order. Swapped ones still form a valid mnemonic of a different wallet. Pass `--address` to make the command fail when the recovered mnemonic derives a different address.
+Groups and parts must all be there, in their original order. Swapped ones, or one half by itself, still form a valid mnemonic of a different wallet, and so does a 12-word part with a mistyped word one time in 16. Pass `--address` to make the command fail when the recovered mnemonic derives a different address. Without it, the command prints a warning to stderr.
 
 **Output Format (JSON):**
 ```json
@@ -256,10 +256,12 @@ interstellar reconstruct --filename shares.txt --standard SLIP39 --address 0x...
 ### Input Files
 
 **For deconstruct command:**
-The file should contain the mnemonic phrase:
+The file must hold one mnemonic, with all its words on one line and no commas (blank lines are skipped):
 ```
 word1 word2 word3 ... word24
 ```
+
+A file with more lines or other text is refused, because part of a longer mnemonic can be a valid mnemonic of a different wallet.
 
 **For reconstruct command:**
 Shares should be grouped by line, in their original order, with comma-separated shares within each group (blank lines are skipped):

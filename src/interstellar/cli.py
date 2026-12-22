@@ -25,13 +25,24 @@ class CLI:
 
         Returns:
             2D list of mnemonic parts, one row per line, skipping blank lines.
+
+        Raises:
+            typer.BadParameter: If the file is missing or is not UTF-8 text.
         """
-        with open(filename) as f:
-            return [
-                [subline.strip() for subline in line.strip().split(",")]
-                for line in f.readlines()
-                if line.strip()
-            ]
+        try:
+            with open(filename, encoding="utf-8-sig") as f:
+                lines = f.readlines()
+        except FileNotFoundError:
+            raise typer.BadParameter(f"File not found: {filename}") from None
+        except (OSError, UnicodeDecodeError):
+            raise typer.BadParameter(
+                f"Cannot read a UTF-8 text file at {filename}"
+            ) from None
+        return [
+            [subline.strip() for subline in line.strip().split(",")]
+            for line in lines
+            if line.strip()
+        ]
 
     def normalize(self, mnemonic: str) -> str:
         """Collapse whitespace and lowercase a mnemonic.
@@ -85,12 +96,13 @@ cli = CLI()
 version_help = "Show the installed version."
 
 
-def _convert_digits_to_words(digit_string: str, standard: str) -> str:
+def _convert_digits_to_words(digit_string: str, standard: str, place: str) -> str:
     """Convert space-separated 1-indexed digits to words.
 
     Args:
         digit_string: Space-separated digit indices (1-indexed).
         standard: Standard name for error messages ('BIP39' or 'SLIP39').
+        place: Which share or part this is, for error messages.
 
     Returns:
         Space-separated words.
@@ -99,20 +111,17 @@ def _convert_digits_to_words(digit_string: str, standard: str) -> str:
         typer.BadParameter: If any index is out of valid range.
     """
     wordlist = cli.slip39.words if standard.upper() == "SLIP39" else cli.bip39.words
-    max_index = len(wordlist)
+    by_index = {str(index): word for index, word in enumerate(wordlist, start=1)}
     words = []
-    for idx in digit_string.split():
-        try:
-            idx_int = int(idx)
-        except ValueError:
+    for position, index in enumerate(digit_string.split(), start=1):
+        word = by_index.get(index.lstrip("0"))
+        if word is None:
+            # Not the index itself: a mistyped one is close to a secret one
             raise typer.BadParameter(
-                f"Invalid {standard} digit: '{idx}'. Must be an integer."
-            ) from None
-        if not (1 <= idx_int <= max_index):
-            raise typer.BadParameter(
-                f"Invalid {standard} word index: {idx}. Must be 1-{max_index}."
+                f"Invalid {standard} digit at {place}, word {position}. "
+                f"Must be an integer from 1 to {len(wordlist)}."
             )
-        words.append(wordlist[idx_int - 1])
+        words.append(word)
     return " ".join(words)
 
 
@@ -146,7 +155,10 @@ def deconstruct(
         ),
     ] = "",
     filename: Annotated[
-        str, typer.Option("--filename", "-f", help="File containing the BIP39 mnemonic")
+        str,
+        typer.Option(
+            "--filename", "-f", help="File holding the BIP39 mnemonic on one line"
+        ),
     ] = "",
     standard: Annotated[
         str, typer.Option("--standard", "-s", help="Output format: 'BIP39' or 'SLIP39'")
@@ -184,14 +196,20 @@ def deconstruct(
             f"2 <= M <= N <= {MAX_SHARE_COUNT}"
         )
     if not mnemonic and filename:
-        try:
-            mnemos = cli.get_mnemos(filename)
-            if mnemos and mnemos[0]:
-                mnemonic = mnemos[0][0]
-        except FileNotFoundError:
-            raise typer.BadParameter(f"File not found: {filename}") from None
+        mnemos = [part for row in cli.get_mnemos(filename) for part in row]
+        # Part of a longer mnemonic can be a valid mnemonic of another wallet,
+        # so refuse the file over guessing which of its words belong together
+        if len(mnemos) > 1:
+            raise typer.BadParameter(
+                "The file must hold one mnemonic, with all its words on one line, "
+                f"no commas, and no other text: {filename}"
+            )
+        mnemonic = "".join(mnemos)
     elif not mnemonic:
         mnemonic = typer.prompt("BIP39 mnemonic", hide_input=True, err=True)
+        # The prompt ends at the first line break, and hidden input gives no
+        # other sign that the rest of a pasted mnemonic was left out
+        typer.echo(f"Read {len(mnemonic.split())} words", err=True)
     mnemonic = cli.normalize(mnemonic)
     if not mnemonic:
         raise typer.BadParameter("Mnemonic is required")
@@ -288,10 +306,7 @@ def reconstruct(
     cli.enforce_standard(standard)
     share_groups = cli.parse_2D_list(shares)
     if not share_groups and filename:
-        try:
-            share_groups = cli.get_mnemos(filename)
-        except FileNotFoundError:
-            raise typer.BadParameter(f"File not found: {filename}") from None
+        share_groups = cli.get_mnemos(filename)
     elif not share_groups:
         share_groups = cli.parse_2D_list(
             typer.prompt(
@@ -309,7 +324,12 @@ def reconstruct(
     if standard.upper() == "SLIP39":
         for gidx, group in enumerate(share_groups):
             if digits:
-                group = [_convert_digits_to_words(member, "SLIP39") for member in group]
+                group = [
+                    _convert_digits_to_words(
+                        member, "SLIP39", f"group {gidx + 1}, share {midx + 1}"
+                    )
+                    for midx, member in enumerate(group)
+                ]
 
             try:
                 required = cli.slip39.get_required(group[0])
@@ -319,6 +339,11 @@ def reconstruct(
                     f"The shares in group {gidx + 1} do not recover a secret: "
                     "check each word and the number of shares"
                 ) from None
+            except ValueError:
+                raise typer.BadParameter(
+                    f"The secret in group {gidx + 1} is not the size of a BIP39 "
+                    "mnemonic, so it cannot become one"
+                ) from None
     else:  # BIP39
         reconstructed_parts = [
             cli.normalize(part) for group in share_groups for part in group
@@ -326,8 +351,8 @@ def reconstruct(
         if digits:
             # Convert 1-indexed digits back to words
             reconstructed_parts = [
-                _convert_digits_to_words(share, "BIP39")
-                for share in reconstructed_parts
+                _convert_digits_to_words(part, "BIP39", f"part {pidx + 1}")
+                for pidx, part in enumerate(reconstructed_parts)
             ]
     try:
         reconstructed = cli.bip39.reconstruct(reconstructed_parts)
@@ -336,12 +361,21 @@ def reconstruct(
             "The parts do not form a BIP39 mnemonic: "
             "check each word and the number of parts"
         ) from None
-    # Swapped groups or parts still give a valid mnemonic, of another wallet
+    # A split drops the mnemonic's own checksum, so only the address can show
+    # that groups or parts are missing or swapped
     eth_addr = cli.bip39.eth(reconstructed)
     if address and address.lower() != eth_addr.lower():
         raise typer.BadParameter(
-            "The recovered mnemonic does not derive --address. "
-            "Check that the groups or parts are in their original order."
+            "The recovered mnemonic does not derive --address. Check that every "
+            "group or part is here and in its original order, and that the "
+            "address was derived without a passphrase."
+        )
+    if not address:
+        typer.echo(
+            "Warning: no --address given. A missing or swapped group, or a "
+            "mistyped BIP39 part, can still give a valid mnemonic of another "
+            "wallet. Compare eth_addr with your record.",
+            err=True,
         )
     output = {
         "standard": "BIP39",
