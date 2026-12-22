@@ -6,8 +6,6 @@
 # Supports both release (url/sha256) and HEAD (head) modes
 
 class {{CLASS_NAME}} < Formula
-  include Language::Python::Virtualenv
-
   desc "{{DESCRIPTION}}"
   homepage "{{HOMEPAGE}}"
   {{SOURCE_LINE}}
