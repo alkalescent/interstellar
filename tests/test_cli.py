@@ -1156,6 +1156,7 @@ class TestErrors:
             assert result.exit_code == 2
             output = plain_output(result)
             assert f"The shares in group {group} do not recover" in output
+            assert "exactly the required number of different shares" in output
             assert not any(
                 share in output for share in (a1, a2, a3, b1, b2, other_split)
             )

@@ -211,7 +211,7 @@ Reconstruct a BIP39 mnemonic from shares or parts.
 interstellar reconstruct --address 0x...
 ```
 
-With neither `--shares` nor `--filename`, the command prompts for the shares and hides what you type. Separate shares with commas and groups with semicolons.
+With neither `--shares` nor `--filename`, the command prompts for the shares and hides what you type. Separate shares with commas and groups with semicolons. Give each group exactly its required number of shares: two for 2-of-3, even when you have all three.
 
 **From file:**
 ```bash

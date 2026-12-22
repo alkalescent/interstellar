@@ -337,7 +337,8 @@ def reconstruct(
             except MnemonicError:
                 raise typer.BadParameter(
                     f"The shares in group {gidx + 1} do not recover a secret: "
-                    "check each word and the number of shares"
+                    "check each word, and give exactly the required number of "
+                    "different shares (2 for 2-of-3)"
                 ) from None
             except ValueError:
                 raise typer.BadParameter(
