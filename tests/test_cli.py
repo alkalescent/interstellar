@@ -648,6 +648,23 @@ class TestErrors:
                 share in output for share in (a1, a2, a3, b1, b2, other_split)
             )
 
+    def test_needed_shares(self) -> None:
+        """Test the error says how many shares the group itself needs."""
+        first, second = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)
+        a1, a2, a3, *_ = self.slip39.deconstruct(first, required=3, total=5)
+        b1, *_ = self.slip39.deconstruct(second, required=2, total=3)
+
+        for shares, needed in (
+            (f"{a1},{a2}", "this group needs 3"),
+            (f"{a1},{a2},{a3};{b1}", "this group needs 2"),
+            # An unreadable group must not get the number of the one before it
+            (f"{a1},{a2},{a3};", "2 for 2-of-3"),
+        ):
+            result = runner.invoke(app, ["reconstruct", "--shares", shares])
+
+            assert result.exit_code == 2
+            assert f"different shares ({needed})" in plain_output(result)
+
     def test_secret_of_another_size(self) -> None:
         """Test another tool's shares are refused if no mnemonic fits them."""
         shares = generate_mnemonics(1, [(2, 3)], bytes(range(18)))[0]

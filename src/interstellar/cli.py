@@ -362,14 +362,16 @@ def reconstruct(
                     for midx, member in enumerate(group)
                 ]
 
+            required = 0
             try:
                 required = cli.slip39.get_required(group[0])
                 reconstructed_parts.append(cli.slip39.reconstruct(group))
             except MnemonicError:
+                needed = f"this group needs {required}" if required else "2 for 2-of-3"
                 raise typer.BadParameter(
                     f"The shares in group {gidx + 1} do not recover a secret: "
                     "check each word, and give exactly the required number of "
-                    "different shares (2 for 2-of-3)"
+                    f"different shares ({needed})"
                 ) from None
             except ValueError:
                 raise typer.BadParameter(
