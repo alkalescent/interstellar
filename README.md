@@ -349,7 +349,7 @@ The CLI consists of the following modules:
 
 - **`wallet.py`** / **`keccak.py`**: Ethereum address derivation in pure Python
 
-The tests are in `tests/`, one file per module. `test_compat.py` recovers shares that earlier releases made. `test_reference.py` compares the CLI with `reference.py`, which has SLIP39 and BIP39 a second time, written from the standards' texts.
+The tests are in `tests/`, one file per module. `test_compat.py` recovers shares that earlier releases made. `test_reference.py` compares the CLI with `reference.py`, which has SLIP39 and BIP39 a second time, written from the standards' texts. `test_cli_record.py` holds about 200 command lines to the exit codes, output, and prompts in `cli_record.json`.
 
 ## 📖 Examples
 

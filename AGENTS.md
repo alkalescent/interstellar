@@ -40,4 +40,5 @@ make format            # auto-fix lint + format
 - **Type checker**: `ty` (astral, not mypy)
 - **Linter/Formatter**: `ruff`
 - **Test runner**: `pytest` with `pytest-xdist` (`-n auto`) and `pytest-cov`
+- **Command-line record**: if `test_cli_record.py` fails and the change is meant, run `uv run --locked python tests/test_cli_record.py` and read the diff of `tests/cli_record.json`
 - **Python version**: 3.13
