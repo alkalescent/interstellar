@@ -1,0 +1,140 @@
+[
+  {
+    "note": "12 words, zeros",
+    "entropy": "00000000000000000000000000000000",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "eth_addr": "0x9858EfFD232B4033E47d90003D41EC34EcaEda94"
+  },
+  {
+    "note": "12 words, ones",
+    "entropy": "ffffffffffffffffffffffffffffffff",
+    "mnemonic": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
+    "eth_addr": "0xfc2077CA7F403cBECA41B1B0F62D91B5EA631B5E"
+  },
+  {
+    "note": "12 words, random",
+    "entropy": "66e476b482e4ae3e83f227e4af5eb0dd",
+    "mnemonic": "group casual pudding alarm enough butter average eager tool kit promote ritual",
+    "eth_addr": "0xd3c1C7c671a072A94B91749d2f130c496b4906c0"
+  },
+  {
+    "note": "15 words, zeros",
+    "entropy": "0000000000000000000000000000000000000000",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon address",
+    "eth_addr": "0x54bE88525B024a20229Fe7f6F62DC0884e4aAA0a"
+  },
+  {
+    "note": "15 words, ones",
+    "entropy": "ffffffffffffffffffffffffffffffffffffffff",
+    "mnemonic": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrist",
+    "eth_addr": "0x93af82270986EE71AE2aFF5ee6b80C81ff1f7c52"
+  },
+  {
+    "note": "15 words, random",
+    "entropy": "2a8926d40a8fa48270f7c9ca8184392008f3b14b",
+    "mnemonic": "clever empty relax bench where donkey sense weird skin around atom divorce monkey suffer control",
+    "eth_addr": "0xdbBfa606D64406a841cfAc289aAce8BF8d2a1029"
+  },
+  {
+    "note": "18 words, zeros",
+    "entropy": "000000000000000000000000000000000000000000000000",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon agent",
+    "eth_addr": "0x197A1bEE163923815Ba58EaD0F14B3Fcd8C5926d"
+  },
+  {
+    "note": "18 words, ones",
+    "entropy": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+    "mnemonic": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo when",
+    "eth_addr": "0xbb2Ca357e5780141f34500D43E492bEe15531211"
+  },
+  {
+    "note": "18 words, random",
+    "entropy": "3b3274cbb32b42cbaebfc3096bcf1e3496a776afebbf8e81",
+    "mnemonic": "depth neck cream green reflect grape road wear annual fury shy hard heavy robust sausage jewel model arrive",
+    "eth_addr": "0xf5f6a977FC91b2b74A57933b7F1ede9088dDA42E"
+  },
+  {
+    "note": "21 words, zeros",
+    "entropy": "00000000000000000000000000000000000000000000000000000000",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon admit",
+    "eth_addr": "0x15cc2210a0AFbb1A2d80Dd3D585aA94eBa6c10E0"
+  },
+  {
+    "note": "21 words, ones",
+    "entropy": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "mnemonic": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo veteran",
+    "eth_addr": "0x505D6524Ee92d2b16418fc4F9776e6Df2126Be11"
+  },
+  {
+    "note": "21 words, random",
+    "entropy": "0848944337bfc69144c61fbdc06025999ce47228d8a67119fbe8d132",
+    "mnemonic": "analyst dwarf awkward hunt wise emerge basic sentence saddle adapt annual creek soft decorate pet below illegal sound when pen casino",
+    "eth_addr": "0x20b0BDA8BA5799336EA7e50542A909E90dCB9fa8"
+  },
+  {
+    "note": "24 words, zeros",
+    "entropy": "0000000000000000000000000000000000000000000000000000000000000000",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
+    "eth_addr": "0xF278cF59F82eDcf871d630F28EcC8056f25C1cdb"
+  },
+  {
+    "note": "24 words, ones",
+    "entropy": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "mnemonic": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
+    "eth_addr": "0x1959f5f4979c5Cd87D5CB75c678c770515cb5E0E"
+  },
+  {
+    "note": "24 words, random",
+    "entropy": "e01c2f32a46c3e77ef46d868ef096ccf1a9800ee28056919081a1ae0f59da7c7",
+    "mnemonic": "theme thumb smile emotion sentence desk rug swallow happy joke forest owner praise about reward absent harbor sign alley cupboard aunt solution pair upon",
+    "eth_addr": "0xD7D750D69bA6cDfd1b0F301fbc66932826705395"
+  },
+  {
+    "note": "the key m starts with a zero byte",
+    "entropy": "aa7caa64442d1bb9093117c62301bf09",
+    "mnemonic": "price torch october marriage spider symptom cave carry shiver blossom hurt battle",
+    "eth_addr": "0x679D91C2b2469c8888a3BA15895B15b08cFC7D9C"
+  },
+  {
+    "note": "the key m/44' starts with a zero byte",
+    "entropy": "08ae32c4852f8f54124de951ea099ea0",
+    "mnemonic": "anger immense raise apart wedding present empty rule faint expect guilt door",
+    "eth_addr": "0xc6D3492D5562bE97F8602F3e66858C650216BD67"
+  },
+  {
+    "note": "the key m/44'/60' starts with a zero byte",
+    "entropy": "f36526c49e3cc4971d13869cfd91d806fbd74fd5",
+    "mnemonic": "vibrant circle raise detect slush entire inmate ignore ostrich uncle invite assume runway pony final",
+    "eth_addr": "0x732beaeA67fbeBAd7EA620746ecA69dfD69D5A85"
+  },
+  {
+    "note": "x of m/44'/60'/0' starts with a zero byte",
+    "entropy": "f4c9b61c83e32f54233e5a45c6c899dc",
+    "mnemonic": "visit ethics mango amazing cream present mind slender easy curve chapter review",
+    "eth_addr": "0x0c3e4AC713e0b82ee205E1c513831755e318C9e5"
+  },
+  {
+    "note": "x of m/44'/60'/0'/0 starts with a zero byte",
+    "entropy": "f256ed19fb9a0621de31ddb33e9c4d0b9363342b",
+    "mnemonic": "venture resist edit warm parrot axis juice desert rebel visual battle blame curtain old question",
+    "eth_addr": "0xFe0D50a338067031d1Bc7CEc08C61F2a0d11eE60"
+  },
+  {
+    "note": "x of the address starts with a zero byte",
+    "entropy": "f2257138e485d3adc159e75ff27b81e5",
+    "mnemonic": "vendor clog evolve simple frog street air diagram garment need there skill",
+    "eth_addr": "0xbF1edc35D80e9F78685F300245f369cE97F54429"
+  },
+  {
+    "note": "y of the address starts with a zero byte",
+    "entropy": "44c6afcf7abb859e396b25c627c41041f38fcc1f",
+    "mnemonic": "dynamic cube video voice reunion someone toss gorilla shiver dilemma advice loop decline toward lecture",
+    "eth_addr": "0xB6Fd32c912A20713f4660224e419cCc0da9a36E2"
+  },
+  {
+    "note": "the first account of Hardhat",
+    "entropy": "df9bf37e6fcdf9bf37e6fcdf9bf37e3c",
+    "mnemonic": "test test test test test test test test test test test junk",
+    "eth_addr": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+  }
+]
