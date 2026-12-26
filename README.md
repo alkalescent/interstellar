@@ -254,6 +254,14 @@ interstellar reconstruct --standard SLIP39 --address 0x...
 interstellar reconstruct --filename shares.txt --standard SLIP39 --address 0x...
 ```
 
+### Other SLIP39 Tools
+
+**Shares made with another tool:** A SLIP39 set can have groups of its own. Give the whole set as one group here, with commas between all its shares: the required number from each group, and only as many groups as the set requires.
+
+**Shares made here, in another tool:** Join each group without a passphrase. The secret is BIP39 entropy, which a BIP39 tool turns into words. The two groups of a 24-word mnemonic hold one half of its entropy each, so put the halves together in order first. The other tool has to know SLIP39's extendable flag, which the standard has had since May 2024. Every SLIP39 tool must read the 20-word shares of 12-word and 24-word mnemonics, and may refuse the longer ones of 15, 18, and 21-word mnemonics.
+
+Passphrases and hardware wallets have limits of their own, listed under [Security](#-security).
+
 ## 📁 Files
 
 ### Input Files
