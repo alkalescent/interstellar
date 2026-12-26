@@ -8,9 +8,11 @@ secp256k1, BIP32, or EIP-55 code fails here.
 
 from __future__ import annotations
 
+import hmac
+
 import pytest
 
-from interstellar.wallet import _multiply, eth_address
+from interstellar.wallet import _derive_child, _multiply, eth_address
 
 # BIP39 test mnemonics paired with the first address on m/44'/60'/0'/0/0.
 VECTORS = [
@@ -40,11 +42,59 @@ DOUBLE_GENERATOR = (
     0x1AE168FEA63DC339A3C58419466CEAEEF7F632653266D0E1236431A950CFE52A,
 )
 
+# The last private key of test vectors 1 to 4 in BIP-0032 (BSD-2-Clause), with
+# its seed, path, and chain code. In 3 and 4 the key before it starts with a
+# zero byte.
+# https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki#test-vectors
+BIP32_VECTORS = [
+    (
+        "000102030405060708090a0b0c0d0e0f",
+        "0' 1 2' 2 1000000000",
+        "471b76e389e528d6de6d816857e012c5455051cad6660850e58372a6c3e6e7c8",
+        "c783e67b921d2beb8f6b389cc646d7263b4145701dadd2161548a8b078e65e9e",
+    ),
+    (
+        "fffcf9f6f3f0edeae7e4e1dedbd8d5d2cfccc9c6c3c0bdbab7b4b1aeaba8a5a2"
+        "9f9c999693908d8a8784817e7b7875726f6c696663605d5a5754514e4b484542",
+        "0 2147483647' 1 2147483646' 2",
+        "bb7d39bdb83ecf58f2fd82b6d918341cbef428661ef01ab97c28a4842125ac23",
+        "9452b549be8cea3ecb7a84bec10dcfd94afe4d129ebfd3b3cb58eedf394ed271",
+    ),
+    (
+        "4b381541583be4423346c643850da4b320e46a87ae3d2a4e6da11eba819cd4ac"
+        "ba45d239319ac14f863b8d5ab5a0d0c64d2e8a1e7d1457df2e5a3c51c73235be",
+        "0'",
+        "491f7a2eebc7b57028e0d3faa0acda02e75c33b03c48fb288c41e2ea44e1daef",
+        "e5fea12a97b927fc9dc3d2cb0d1ea1cf50aa5a1fdc1f933e8906bb38df3377bd",
+    ),
+    (
+        "3ddd5602285899a946114506157c7997e5444528f3003f6134712147db19b678",
+        "0' 1'",
+        "3a2086edd7d9df86c3487a5905a1712a9aa664bce8cc268141e07549eaa8661d",
+        "a48ee6674c5264a237703fd383bccd9fad4d9378ac98ab05e6e7029b06360c0d",
+    ),
+]
+
 
 @pytest.mark.parametrize(("mnemonic", "expected"), VECTORS)
 def test_known_addresses(mnemonic: str, expected: str) -> None:
     """Test derivation reproduces the standard BIP44 addresses."""
     assert eth_address(mnemonic) == expected
+
+
+@pytest.mark.parametrize(
+    ("seed", "path", "key", "chain_code"),
+    BIP32_VECTORS,
+    ids=["vector-1", "vector-2", "vector-3", "vector-4"],
+)
+def test_bip32_vectors(seed: str, path: str, key: str, chain_code: str) -> None:
+    """Test key derivation against the standard's own vectors."""
+    digest = hmac.digest(b"Bitcoin seed", bytes.fromhex(seed), "sha512")
+    child = int.from_bytes(digest[:32], "big"), digest[32:]
+    for step in path.split():
+        hardened = 2**31 if step.endswith("'") else 0
+        child = _derive_child(*child, int(step.rstrip("'")) + hardened)
+    assert child == (int(key, 16), bytes.fromhex(chain_code))
 
 
 def test_scalar_multiplication_vectors() -> None:
