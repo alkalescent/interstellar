@@ -318,12 +318,12 @@ A command exits with 0 on success and with 2 when an option or an input is wrong
 
 Run the test suite:
 ```bash
-uv run python -m pytest -v
+make test
 ```
 
-Run with coverage reporting (requires 90% coverage):
+Run with coverage reporting (requires 90% coverage, set in `pyproject.toml`):
 ```bash
-uv run python -m pytest --cov --cov-report=term-missing --cov-fail-under=90
+make cov
 ```
 
 ## 🔐 Security
