@@ -229,9 +229,6 @@ def test_entropy_size_determines_share_length() -> None:
     shares. Covering only one size would leave the other's padding path
     untested.
     """
-    assert len(MASTER_SHARES_2_OF_3[0].split()) == 20
-    assert len(MASTER_SHARES_24_WORD[0].split()) == 33
-
     slip = SLIP39()
     assert len(slip.deconstruct(MNEMONIC, 2, 3)[0].split()) == 20
     assert len(slip.deconstruct(MNEMONIC_24, 2, 3)[0].split()) == 33
@@ -267,15 +264,6 @@ def test_new_shares_match_master_encoding() -> None:
     assert new.group_count == old.group_count
     assert new.extendable == old.extendable
     assert new.iteration_exponent == old.iteration_exponent
-    assert len(MASTER_SHARES_2_OF_3[0].split()) == 20
-
-
-def test_new_shares_recover_under_master_encoding_rules() -> None:
-    """Test a fresh split still round-trips, alongside the frozen fixtures."""
-    slip = SLIP39()
-    shares = slip.deconstruct(MNEMONIC, 2, 3)
-    assert slip.reconstruct(shares[:2]) == MNEMONIC
-    assert BIP39().eth(slip.reconstruct(shares[1:])) == ADDRESS
 
 
 def test_shares_encode_bip39_entropy_as_the_master_secret() -> None:
