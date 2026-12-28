@@ -65,12 +65,11 @@ def _add(p: Point | None, q: Point | None) -> Point | None:
     return (x3, (slope * (x1 - x3) - y1) % _P)
 
 
-def _multiply(scalar: int, point: Point = _G) -> Point:
-    """Multiply a point by a scalar.
+def _multiply(scalar: int) -> Point:
+    """Multiply the generator by a scalar.
 
     Args:
         scalar: The multiplier, in [1, n).
-        point: The point to multiply, defaulting to the generator.
 
     Returns:
         The resulting point.
@@ -79,7 +78,7 @@ def _multiply(scalar: int, point: Point = _G) -> Point:
         ValueError: If the result is the point at infinity.
     """
     result: Point | None = None
-    addend: Point | None = point
+    addend: Point | None = _G
     while scalar:
         if scalar & 1:
             result = _add(result, addend)
