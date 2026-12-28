@@ -120,7 +120,7 @@ def test_imports() -> None:
 def test_roundtrip(cmd: list[str]) -> None:
     """Test full roundtrip: BIP39 words -> SLIP39 digits -> BIP39 words."""
     # Use a known test mnemonic (12 words for simplicity in smoke test)
-    test_mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+    test_mnemonic = FROZEN_MNEMONIC
 
     # Deconstruct BIP39 to SLIP39 with digits
     result = run(
@@ -181,11 +181,11 @@ def test_short_flags(cmd: list[str]) -> None:
     -m as Python's module flag, so this fails only in the binary and only
     for the short form. Long flags cover every other path in this file.
     """
-    test_mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+    test_mnemonic = FROZEN_MNEMONIC
     result = run([*cmd, "deconstruct", "-m", test_mnemonic, "-s", "BIP39"])
     output = json.loads(result.stdout)
     assert output[0]["mnemonic"] == test_mnemonic, "-m should accept the mnemonic"
-    assert output[0]["eth_addr"] == "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", (
+    assert output[0]["eth_addr"] == FROZEN_ADDRESS, (
         "known BIP44 vector should derive its published address"
     )
     print("[+] short flags: -m, -s")
