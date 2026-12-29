@@ -12,6 +12,7 @@ import pytest
 from conftest import SPLIT_PARTS, WORDS_24
 from mnemonic import Mnemonic
 from shamir_mnemonic import generate_mnemonics
+from test_compat import MNEMONIC
 from typer.testing import CliRunner
 
 import interstellar
@@ -543,6 +544,40 @@ class TestErrors:
 
         assert result.exit_code == 2
         assert f"Give only one of {option} and --filename" in plain_output(result)
+
+    @pytest.mark.parametrize(
+        ("args", "problem"),
+        [
+            ([MNEMONIC], "No such command"),
+            ([f" {MNEMONIC}"], "No such command"),
+            (MNEMONIC.split(), "No such command"),
+            (["deconstruct", "--filename", MNEMONIC], "Check the value of --filename"),
+            # Longer than any file's name can be
+            (
+                ["reconstruct", "--filename", MNEMONIC * 3],
+                "Check the value of --filename",
+            ),
+        ],
+    )
+    def test_misplaced_mnemonic(self, args: list[str], problem: str) -> None:
+        """Test a mnemonic without a command, or as a file's name, is not repeated."""
+        result = runner.invoke(app, args)
+
+        assert result.exit_code == 2
+        assert problem in plain_output(result)
+        assert "abandon" not in plain_output(result)
+
+    def test_completion_after_an_unknown_command(self) -> None:
+        """Test shell completion gets no error for a name that does not exist."""
+        env = {
+            "_INTERSTELLAR_COMPLETE": "complete_zsh",
+            "_TYPER_COMPLETE_ARGS": "interstellar unknown --",
+        }
+
+        result = runner.invoke(app, prog_name="interstellar", env=env)
+
+        assert "No such command" not in plain_output(result)
+        assert "--version" in plain_output(result)
 
     def test_invalid_thresholds(self) -> None:
         """Test thresholds SLIP39 cannot split fail before splitting."""
