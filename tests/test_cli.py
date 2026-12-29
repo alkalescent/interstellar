@@ -9,10 +9,11 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import reference
 from conftest import SPLIT_PARTS, WORDS_24
 from mnemonic import Mnemonic
 from shamir_mnemonic import generate_mnemonics
-from test_compat import MNEMONIC
+from test_compat import ADDRESS, MNEMONIC
 from typer.testing import CliRunner
 
 import interstellar
@@ -390,6 +391,36 @@ class TestReconstruct:
 
         assert result.exit_code == 0
         assert json.loads(result.stdout)["mnemonic"] == part
+
+    @pytest.mark.parametrize("standard", ["SLIP39", "slip39"])
+    def test_padded_share_file(self, tmp_path: Path, standard: str) -> None:
+        """Test recovery from a Windows file with spaced, padded digit shares."""
+        shares = SLIP39().deconstruct(MNEMONIC)[:2]
+        digits = [
+            "  ".join(
+                f"{reference.SLIP39_WORDS.index(word) + 1:04}" for word in share.split()
+            )
+            for share in shares
+        ]
+        backup = tmp_path / "shares.txt"
+        backup.write_bytes(f"\ufeff\r\n{digits[0]},\t{digits[1]}\r\n".encode())
+
+        result = runner.invoke(
+            app,
+            [
+                "reconstruct",
+                "--filename",
+                str(backup),
+                "--digits",
+                "--standard",
+                standard,
+                "--address",
+                ADDRESS,
+            ],
+        )
+
+        recovered = assert_success_with_json(result)
+        assert recovered["mnemonic"] == MNEMONIC
 
 
 class TestRoundtrip:
