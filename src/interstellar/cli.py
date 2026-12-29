@@ -1,9 +1,10 @@
 import json
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from shamir_mnemonic import MnemonicError
 from shamir_mnemonic.constants import MAX_SHARE_COUNT
+from typer.core import TyperGroup
 
 from interstellar import __version__
 from interstellar.tools import BIP39, SLIP39
@@ -32,11 +33,14 @@ class CLI:
         try:
             with open(filename, encoding="utf-8-sig") as f:
                 lines = f.readlines()
+        # Without the name: it can be a mnemonic that belongs to --mnemonic
         except FileNotFoundError:
-            raise typer.BadParameter(f"File not found: {filename}") from None
+            raise typer.BadParameter(
+                "File not found. Check the value of --filename."
+            ) from None
         except (OSError, UnicodeDecodeError):
             raise typer.BadParameter(
-                f"Cannot read a UTF-8 text file at {filename}"
+                "Cannot read a UTF-8 text file. Check the value of --filename."
             ) from None
         return [
             [subline.strip() for subline in line.strip().split(",")]
@@ -86,9 +90,36 @@ class CLI:
         return result
 
 
+class _Commands(TyperGroup):
+    """The commands, with an error for an unknown one that does not repeat it."""
+
+    def resolve_command(self, ctx: Any, args: list[str]) -> Any:
+        """Find the command that the first argument names.
+
+        Typer's own error prints the argument, and it can be a mnemonic or a
+        share that was given without a command.
+
+        Args:
+            ctx: Context of the call.
+            args: The arguments from the command's name on.
+
+        Returns:
+            The command's name, the command, and the arguments after it.
+        """
+        # Shell completion also resolves names that do not exist
+        if (
+            not ctx.resilient_parsing
+            and not args[0].startswith("-")
+            and self.get_command(ctx, args[0]) is None
+        ):
+            ctx.fail(f"No such command. The commands are: {', '.join(self.commands)}.")
+        return super().resolve_command(ctx, args)
+
+
 # Typer's tracebacks print each frame's local variables by default, and
 # here those hold the mnemonic, its entropy, and the shares.
 app = typer.Typer(
+    cls=_Commands,
     pretty_exceptions_show_locals=False,
     context_settings={"help_option_names": ["-h", "--help"]},
 )

@@ -9,9 +9,11 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import reference
 from conftest import SPLIT_PARTS, WORDS_24
 from mnemonic import Mnemonic
 from shamir_mnemonic import generate_mnemonics
+from test_compat import ADDRESS, MNEMONIC
 from typer.testing import CliRunner
 
 import interstellar
@@ -390,6 +392,36 @@ class TestReconstruct:
         assert result.exit_code == 0
         assert json.loads(result.stdout)["mnemonic"] == part
 
+    @pytest.mark.parametrize("standard", ["SLIP39", "slip39"])
+    def test_padded_share_file(self, tmp_path: Path, standard: str) -> None:
+        """Test recovery from a Windows file with spaced, padded digit shares."""
+        shares = SLIP39().deconstruct(MNEMONIC)[:2]
+        digits = [
+            "  ".join(
+                f"{reference.SLIP39_WORDS.index(word) + 1:04}" for word in share.split()
+            )
+            for share in shares
+        ]
+        backup = tmp_path / "shares.txt"
+        backup.write_bytes(f"\ufeff\r\n{digits[0]},\t{digits[1]}\r\n".encode())
+
+        result = runner.invoke(
+            app,
+            [
+                "reconstruct",
+                "--filename",
+                str(backup),
+                "--digits",
+                "--standard",
+                standard,
+                "--address",
+                ADDRESS,
+            ],
+        )
+
+        recovered = assert_success_with_json(result)
+        assert recovered["mnemonic"] == MNEMONIC
+
 
 class TestRoundtrip:
     """Test full roundtrip: deconstruct -> reconstruct."""
@@ -543,6 +575,40 @@ class TestErrors:
 
         assert result.exit_code == 2
         assert f"Give only one of {option} and --filename" in plain_output(result)
+
+    @pytest.mark.parametrize(
+        ("args", "problem"),
+        [
+            ([MNEMONIC], "No such command"),
+            ([f" {MNEMONIC}"], "No such command"),
+            (MNEMONIC.split(), "No such command"),
+            (["deconstruct", "--filename", MNEMONIC], "Check the value of --filename"),
+            # Longer than any file's name can be
+            (
+                ["reconstruct", "--filename", MNEMONIC * 3],
+                "Check the value of --filename",
+            ),
+        ],
+    )
+    def test_misplaced_mnemonic(self, args: list[str], problem: str) -> None:
+        """Test a mnemonic without a command, or as a file's name, is not repeated."""
+        result = runner.invoke(app, args)
+
+        assert result.exit_code == 2
+        assert problem in plain_output(result)
+        assert "abandon" not in plain_output(result)
+
+    def test_completion_after_an_unknown_command(self) -> None:
+        """Test shell completion gets no error for a name that does not exist."""
+        env = {
+            "_INTERSTELLAR_COMPLETE": "complete_zsh",
+            "_TYPER_COMPLETE_ARGS": "interstellar unknown --",
+        }
+
+        result = runner.invoke(app, prog_name="interstellar", env=env)
+
+        assert "No such command" not in plain_output(result)
+        assert "--version" in plain_output(result)
 
     def test_invalid_thresholds(self) -> None:
         """Test thresholds SLIP39 cannot split fail before splitting."""

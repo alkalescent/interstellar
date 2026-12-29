@@ -55,14 +55,15 @@ class TestSLIP39:
         self.slip39 = SLIP39()
         self.bip39 = BIP39()
 
-    def test_gen_20_words(self) -> None:
-        """Test generating a 20-word mnemonic."""
-        mnemo = self.slip39.generate(WORDS_20)
+    @pytest.mark.parametrize("word_count", [WORDS_20, 33])
+    def test_gen_words(self, word_count: int) -> None:
+        """Test generating a valid single share at either supported length."""
+        mnemo = self.slip39.generate(word_count)
         # Parsing validates the share's checksum and structure.
         # Otherwise, it will raise an exception.
         assert Share.from_mnemonic(mnemo).member_threshold == 1
         words = mnemo.split()
-        assert len(words) == WORDS_20
+        assert len(words) == word_count
 
     def test_share_combos(self) -> None:
         """Test reconstruction with different share combinations."""
