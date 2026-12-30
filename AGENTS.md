@@ -28,11 +28,11 @@ make format            # auto-fix lint + format
 
 ## Project Structure
 
-- `src/interstellar/` — core CLI module (BIP39, SLIP39, CLI app)
-- `tests/` — pytest unit tests and smoke tests
-- `scripts/` — utility scripts (build, QR codes)
-- `pyproject.toml` — project config, dependencies, and tool settings
-- `Makefile` — build/test/lint commands
+- `src/interstellar/`: core CLI module (BIP39, SLIP39, CLI app)
+- `tests/`: pytest unit tests and smoke tests
+- `scripts/`: utility scripts (build, QR codes)
+- `pyproject.toml`: project config, dependencies, and tool settings
+- `Makefile`: build/test/lint commands
 
 ## Key Conventions
 

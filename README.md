@@ -160,7 +160,7 @@ interstellar deconstruct --mnemonic "your 24 word mnemonic phrase here..."
 - `--total`: SLIP39 shares to make for each group (default: `3`)
 - `--digits`: Output numeric format instead of words (default: `false`)
 
-For SLIP39, `--required` and `--total` take 1 of 1, or M of N with 2 <= M <= N <= 16. `--help` lists the short form of each option.
+The mnemonic must be in English and have 12, 15, 18, 21, or 24 words. For SLIP39, `--required` and `--total` take 1 of 1, or M of N with 2 <= M <= N <= 16. `--help` lists the short form of each option.
 
 **Output Format (JSON):**
 
@@ -242,7 +242,7 @@ Groups and parts must all be there, in their original order. Swapped ones, or on
 }
 ```
 
-`required` is the SLIP39 threshold read from the shares, and 0 for BIP39 parts.
+`required` is the SLIP39 threshold read from the shares, and 0 for BIP39 parts. `digits` says how the input was given: the recovered mnemonic is always in words.
 
 **Example: Reconstruct from SLIP39 shares at the prompt**
 ```bash
@@ -287,6 +287,8 @@ database scared academic acid ... (20 words),database scared academic always ...
 pharmacy spew academic acid ... (20 words),pharmacy spew academic agency ... (20 words)
 ```
 
+BIP39 parts go one per line in their original order, and need `--standard BIP39`.
+
 ### Command-Line Format
 
 When using `--shares` or the prompt:
@@ -305,14 +307,14 @@ interstellar deconstruct --filename seed.txt | jq -r '.shares'
 # Extract the reconstructed mnemonic
 interstellar reconstruct --filename shares.txt --address 0x... | jq -r '.mnemonic'
 
-# Save output to a file that only you can read (the prompt still shows in the terminal)
+# Save output to a new file that only you can read (the prompt still shows in the terminal)
 umask 077
 interstellar deconstruct > output.json
 ```
 
 ### Exit Codes
 
-A command exits with 0 on success and with 2 when an option or an input is wrong. The error names the problem without printing the mnemonic or the shares. Closing a prompt exits with 1.
+A command exits with 0 on success and with 2 when an option or an input is wrong. The error names the problem without printing the mnemonic or the shares. Closing a prompt exits with 1. In a pipe, such as the ones to `jq` above, the shell reports only the last command's code, unless you run `set -o pipefail` first.
 
 ## 🧪 Testing
 
@@ -404,7 +406,7 @@ The [Cryptotag Odin 7](https://cryptotag.io/products/odin/) is a titanium hexago
 
 ### Overview
 
-A 24-word BIP39 seed is split into **2 wallet parts** (12 words each), and each part is converted to **3 SLIP39 shares** (20 words each). This creates **6 total shares** that fit on 6 Odin hexagons, with 1 test hexagon for verification. Each part encodes half of the seed's entropy with a checksum of its own, so its words differ from the seed's.
+A 24-word BIP39 seed is split into **2 wallet parts** (12 words each), and each part is converted to **3 SLIP39 shares** (20 words each). This creates **6 total shares** that fit on 6 Odin hexagons, with 1 test hexagon for verification. Each part encodes half of the seed's entropy with a checksum of its own, so cutting the seed's words in half does not give the parts.
 
 | Wallet Part | Shares | Hexagons |
 |-------------|--------|----------|
@@ -425,11 +427,14 @@ interstellar deconstruct \
 Output structure:
 ```json
 {
+  "standard": "SLIP39",
   "shares": [
-    ["wallet1_share1 (20 digits)", "wallet1_share2", "wallet1_share3"],
-    ["wallet2_share1 (20 digits)", "wallet2_share2", "wallet2_share3"]
+    ["wallet1_share1 (20 numbers)", "wallet1_share2", "wallet1_share3"],
+    ["wallet2_share1 (20 numbers)", "wallet2_share2", "wallet2_share3"]
   ],
-  "eth_addr": "0x..."
+  "eth_addr": "0x...",
+  "split": 2,
+  "digits": true
 }
 ```
 
@@ -471,8 +476,8 @@ To recover your seed, you need **2 shares from each wallet part** (4 shares tota
 1. Create a file `shares.txt` with your digit shares (comma-separated within each wallet group, one group per line):
 
 ```
-123 456 789 ... 20 digits, 234 567 890 ... 20 digits
-345 678 901 ... 20 digits, 456 789 012 ... 20 digits
+123 456 789 ... 20 numbers, 234 567 890 ... 20 numbers
+345 678 901 ... 20 numbers, 456 789 012 ... 20 numbers
 ```
 
 Line 1 contains 2 shares from wallet 1, line 2 contains 2 shares from wallet 2. Swapped lines recover a different valid mnemonic, which `--address` rejects.
