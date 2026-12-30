@@ -153,6 +153,8 @@ def _refused_sets() -> dict[str, list[Share | str]]:
     [[d], [e]] = reference.split(rng.randbytes(16), [(1, 1), (1, 1)], rng, needed=2)
     [[f], [g]] = reference.split(rng.randbytes(16), [(1, 1), (1, 1)], rng)
     [[short]] = reference.split(rng.randbytes(14), [(1, 1)], rng)
+    # Needs three, so that the number of shares is right
+    [[h, i, j]] = reference.split(rng.randbytes(16), [(3, 3)], rng)
     words = str(a).split()
     words[-1] = "academic" if words[-1] == "acid" else "acid"
     # A share that is enough by itself, for its padding to be all that is wrong:
@@ -180,7 +182,7 @@ def _refused_sets() -> dict[str, list[Share | str]]:
         "a member too few": [a],
         "a member too many": [a, b, c],
         "a member twice": [a, a],
-        "a member with two values": [a, b, replace(b, value=c.value)],
+        "a member with two values": [h, i, replace(i, value=j.value)],
         "a wrong digest": [a, replace(b, value=c.value)],
     }
 

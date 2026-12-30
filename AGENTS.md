@@ -14,6 +14,29 @@ make type      # ty check src tests
 make cov       # pytest with coverage (threshold enforced)
 ```
 
+## Sensitive Changes
+
+A fault in how phrases, shares, keys, or addresses are made or read can lose somebody's money without
+an error. A change to `tools.py`, `wallet.py`, `keccak.py`, how `cli.py` reads or prints a phrase, or
+the packages `mnemonic` and `shamir-mnemonic` needs all of these before it merges:
+
+- **Blind Checklist**: two AI models from different providers, neither the author, each list from the
+  standard and the task alone what the change must hold and how it could fail. They do not see the
+  change. The pull request answers every point.
+- **Independent Implementation**: `tests/reference.py` is a second SLIP39 and BIP39, written from the
+  standards' texts. It covers the changed behavior, and the lines for that come from someone who has not
+  seen the change. The two must agree in both directions.
+  `wallet.py` and `keccak.py` have no second version in the tests: compare a change there with another
+  program's keys and addresses.
+- **Known Answers**: the recorded phrases, shares, keys, and addresses from other programs and from the
+  standards still pass. Damaged, missing, and mixed shares are refused. Each new test is seen to fail
+  once with the fault it is for.
+- **Recorded Inputs**: `uv.lock` pins every package by hash. The pull request names every changed test
+  value, vector, and pinned package, with the reason. A test value is never changed to make a test pass.
+- **Made-Up Phrases Only**: tests, reviews, and reports never hold a phrase, share, or key in use.
+
+A version bump of either package with no change here needs the second and third points, which CI runs.
+
 ## Running Checks Locally
 
 ```bash

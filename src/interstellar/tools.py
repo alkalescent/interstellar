@@ -74,7 +74,12 @@ class BIP39:
 
         Returns:
             The derived Ethereum address.
+
+        Raises:
+            ValueError: If mnemonic is invalid.
         """
+        if not self.mnemo.check(mnemo):
+            raise ValueError("Invalid BIP39 mnemo.")
         return eth_address(mnemo)
 
     def generate(self, num_words: int) -> str:

@@ -12,7 +12,7 @@ import hmac
 
 import pytest
 
-from interstellar.wallet import _derive_child, _multiply, eth_address
+from interstellar.wallet import _N, _derive_child, _multiply, eth_address
 
 # BIP39 test mnemonics paired with the first address on m/44'/60'/0'/0/0.
 VECTORS = [
@@ -107,3 +107,48 @@ def test_passphrase_changes_address() -> None:
     """Test a BIP39 passphrase derives a different wallet."""
     mnemonic = VECTORS[0][0]
     assert eth_address(mnemonic, "trezor") != eth_address(mnemonic)
+
+
+class FixedDigest:
+    """Stands in for hmac.new, whose real output cannot be steered to an edge."""
+
+    def __init__(self, *numbers: int) -> None:
+        """Take the first half of each digest, in the order they are asked for."""
+        self.numbers = list(numbers)
+
+    def __call__(self, *_: object) -> FixedDigest:
+        """Take the place of the call to hmac.new."""
+        return self
+
+    def digest(self) -> bytes:
+        """Return the next digest."""
+        return self.numbers.pop(0).to_bytes(32, "big") + bytes(32)
+
+
+@pytest.mark.parametrize("tweak", [_N, _N + 1, 2**256 - 1, _N - 5])
+@pytest.mark.parametrize("index", [0, 2**31])
+def test_no_child_key_outside_the_range(
+    monkeypatch: pytest.MonkeyPatch, index: int, tweak: int
+) -> None:
+    """Test the two cases in which BIP32 gives no child: past n, or a sum of 0."""
+    monkeypatch.setattr("interstellar.wallet.hmac.new", FixedDigest(tweak))
+    with pytest.raises(ValueError, match="no key at this index"):
+        _derive_child(5, bytes(32), index)
+
+
+@pytest.mark.parametrize("tweak", [0, 1, _N - 6, _N - 4, _N - 1])
+def test_child_keys_at_the_edge(monkeypatch: pytest.MonkeyPatch, tweak: int) -> None:
+    """Test the numbers next to those cases still give a key."""
+    monkeypatch.setattr("interstellar.wallet.hmac.new", FixedDigest(tweak))
+    assert _derive_child(5, bytes(32), 0) == ((tweak + 5) % _N, bytes(32))
+
+
+@pytest.mark.parametrize("master", [0, _N, 2**256 - 1])
+def test_no_address_from_a_bad_seed(
+    monkeypatch: pytest.MonkeyPatch, master: int
+) -> None:
+    """Test a seed for which BIP32 gives no master key."""
+    digests = FixedDigest(master, 1, 1, 1, 1, 1)
+    monkeypatch.setattr("interstellar.wallet.hmac.new", digests)
+    with pytest.raises(ValueError, match="no key for this seed"):
+        eth_address(VECTORS[0][0])
