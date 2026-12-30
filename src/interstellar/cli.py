@@ -333,7 +333,8 @@ def reconstruct(
         typer.Option(
             "--shares",
             "-x",
-            help="SLIP39 shares to reconstruct, kept in shell history. Without "
+            help="SLIP39 shares or BIP39 parts to reconstruct, with commas between "
+            "shares and semicolons between groups, kept in shell history. Without "
             "this or --filename, a prompt asks for them with hidden input",
         ),
     ] = "",
@@ -360,9 +361,9 @@ def reconstruct(
         typer.Option(
             "--address",
             "-a",
-            help="The full mnemonic's eth_addr, which deconstruct prints with "
-            "SLIP39 shares. Fails if the recovered mnemonic derives a different "
-            "address, as it does when groups or parts are out of order",
+            help="The full mnemonic's address, which deconstruct prints. Fails if "
+            "the recovered mnemonic derives a different address, as it does when "
+            "groups or parts are out of order",
         ),
     ] = "",
 ) -> None:
