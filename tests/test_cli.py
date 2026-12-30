@@ -143,6 +143,29 @@ class TestDeconstruct:
             )
             assert "abandon" not in plain_output(result)
 
+    def test_file_name_is_not_repeated(self, tmp_path: Path) -> None:
+        """Test the error for a file does not repeat a name that may be a secret."""
+        words = self.mnemo_24.split()
+        seed = tmp_path / "_".join(words[:4])
+        seed.write_text("one,two\n")
+
+        result = runner.invoke(app, ["deconstruct", "--filename", str(seed)])
+
+        assert result.exit_code == 2
+        assert "Check the value of --filename" in plain_output(result)
+        assert "_".join(words[1:3]) not in plain_output(result)
+
+    def test_bip39_parts_do_not_name_the_wallet(self) -> None:
+        """Test the address for reconstruct --address is printed apart from the parts."""
+        address = self.bip39.eth(self.mnemo_24)
+
+        result = runner.invoke(
+            app, ["deconstruct", "--mnemonic", self.mnemo_24, "--standard", "BIP39"]
+        )
+
+        assert f"--address: {address}" in result.stderr
+        assert address not in result.stdout
+
     def test_irregular_whitespace_and_case(self) -> None:
         """Test a mnemonic with capitals and any kind of space is accepted."""
         words = self.mnemo_24.split()
@@ -558,6 +581,7 @@ class TestErrors:
             assert result.exit_code == 2
             output = plain_output(result)
             assert "Put quotes around the whole value" in output
+            assert "at a hidden prompt" in output
             assert " ".join(words[1:4]) not in output
 
     @pytest.mark.parametrize(
