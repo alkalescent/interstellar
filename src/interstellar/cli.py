@@ -170,7 +170,8 @@ def _refuse_extra_args(ctx: typer.Context) -> None:
     """
     if ctx.args:
         raise typer.BadParameter(
-            "Put quotes around the whole value of --mnemonic or --shares. "
+            "Put quotes around the whole value of --mnemonic or --shares, or leave "
+            "the option out to type the value at a hidden prompt. "
             "The command takes no words outside its options."
         )
 
@@ -257,7 +258,7 @@ def deconstruct(
         if len(mnemos) > 1:
             raise typer.BadParameter(
                 "The file must hold one mnemonic, with all its words on one line, "
-                f"no commas, and no other text: {filename}"
+                "no commas, and no other text. Check the value of --filename."
             )
         mnemonic = "".join(mnemos)
     elif not mnemonic:
@@ -295,6 +296,10 @@ def deconstruct(
                 }
             )
         typer.echo(json.dumps(output))
+        # Apart from the parts, so that a part does not say which wallet it opens
+        typer.echo(
+            f"Address for reconstruct --address: {cli.bip39.eth(mnemonic)}", err=True
+        )
     else:
         total_shares: list[list[str]] = []
         for part in bip_parts:

@@ -186,7 +186,7 @@ For SLIP39:
 }
 ```
 
-`eth_addr` is the first Ethereum address (`m/44'/60'/0'/0/0`, without a passphrase) derived from a mnemonic. In BIP39 output, each part's `eth_addr` belongs to that part. In SLIP39 output, it belongs to the full mnemonic: record it with the shares and pass it to `reconstruct --address`. BIP39 output has no address for the full mnemonic, and deconstructing it with `--standard SLIP39` prints one. `split` is 2 when a 24-word mnemonic is split into two 12-word halves, each with its own group of shares, and 1 otherwise.
+`eth_addr` is the first Ethereum address (`m/44'/60'/0'/0/0`, without a passphrase) derived from a mnemonic. In BIP39 output, each part's `eth_addr` belongs to that part. In SLIP39 output, it belongs to the full mnemonic: record it with the shares and pass it to `reconstruct --address`. With `--standard BIP39`, the full mnemonic's address goes to stderr, apart from the parts, so that a part does not say which wallet it opens. `split` is 2 when a 24-word mnemonic is split into two 12-word halves, each with its own group of shares, and 1 otherwise.
 
 **Example: Create SLIP39 shares**
 ```bash
@@ -227,7 +227,7 @@ interstellar reconstruct --shares "group1_share1,group1_share2;group2_share1,gro
 - `--filename`: File containing shares, one group per line with commas between shares (default: empty)
 - `--standard`: Input format: `BIP39` or `SLIP39` (default: `SLIP39`)
 - `--digits`: Input is in numeric format (default: `false`)
-- `--address`: The full mnemonic's `eth_addr`, which `deconstruct` prints with SLIP39 shares (default: empty, no check)
+- `--address`: The full mnemonic's address, which `deconstruct` prints (default: empty, no check)
 
 Groups and parts must all be there, in their original order. Swapped ones, or one half by itself, still form a valid mnemonic of a different wallet, and so does a 12-word part with a mistyped word one time in 16. Pass `--address` to make the command fail when the recovered mnemonic derives a different address. Without it, the command prints a warning to stderr.
 
@@ -303,7 +303,7 @@ When using `--shares` or the prompt:
 interstellar deconstruct --filename seed.txt | jq -r '.shares'
 
 # Extract the reconstructed mnemonic
-interstellar reconstruct --filename shares.txt | jq -r '.mnemonic'
+interstellar reconstruct --filename shares.txt --address 0x... | jq -r '.mnemonic'
 
 # Save output to a file that only you can read (the prompt still shows in the terminal)
 umask 077
@@ -372,6 +372,9 @@ The tests are in `tests/`, one file per module. `test_compat.py` recovers shares
 ```bash
 # Let only you read the files made in this shell
 umask 077
+
+# On Linux, work in a folder that is kept in memory
+cd "$(mktemp -d -p /dev/shm)"
 
 # Deconstruct (outputs JSON)
 interstellar deconstruct \
