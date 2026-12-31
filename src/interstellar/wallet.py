@@ -112,13 +112,19 @@ def _derive_child(key: int, chain_code: bytes, index: int) -> tuple[int, bytes]:
 
     Returns:
         The child private key and chain code.
+
+    Raises:
+        ValueError: If the standard gives no key at this index.
     """
     if index >= _HARDENED:
         data = b"\x00" + key.to_bytes(32, "big")
     else:
         data = _compress(_multiply(key))
     digest = hmac.new(chain_code, data + index.to_bytes(4, "big"), sha512).digest()
-    child = (int.from_bytes(digest[:32], "big") + key) % _N
+    tweak = int.from_bytes(digest[:32], "big")
+    child = (tweak + key) % _N
+    if tweak >= _N or child == 0:
+        raise ValueError("BIP32 gives no key at this index")
     return child, digest[32:]
 
 
@@ -146,15 +152,21 @@ def eth_address(mnemonic: str, passphrase: str = "") -> str:
     show for a freshly imported seed phrase.
 
     Args:
-        mnemonic: The BIP39 mnemonic phrase.
+        mnemonic: The BIP39 mnemonic phrase. Its checksum is checked by the
+            caller, `BIP39.eth`.
         passphrase: Optional BIP39 passphrase.
 
     Returns:
         The EIP-55 checksummed address.
+
+    Raises:
+        ValueError: If BIP32 gives no key for the seed or for a step of the path.
     """
     seed = Mnemonic.to_seed(mnemonic, passphrase)
     digest = hmac.new(b"Bitcoin seed", seed, sha512).digest()
     key, chain_code = int.from_bytes(digest[:32], "big"), digest[32:]
+    if not 0 < key < _N:
+        raise ValueError("BIP32 gives no key for this seed")
     for index in _ETH_PATH:
         key, chain_code = _derive_child(key, chain_code, index)
 

@@ -13,6 +13,8 @@ something outside this repository as well:
   a zero byte, which a wrong conversion drops.
 * PUBLISHED_SHARES is the example in the documentation of the Elixir package
   slip39 0.1.1 (https://slip39.hexdocs.pm/0.1.1, Apache-2.0).
+* vectors/slip39.json and vectors/bip39.json are the test vectors that SLIP39 and
+  BIP39 name. vectors/README.md says where they come from.
 """
 
 from __future__ import annotations
@@ -153,6 +155,8 @@ def _refused_sets() -> dict[str, list[Share | str]]:
     [[d], [e]] = reference.split(rng.randbytes(16), [(1, 1), (1, 1)], rng, needed=2)
     [[f], [g]] = reference.split(rng.randbytes(16), [(1, 1), (1, 1)], rng)
     [[short]] = reference.split(rng.randbytes(14), [(1, 1)], rng)
+    # Needs three, so that the number of shares is right
+    [[h, i, j]] = reference.split(rng.randbytes(16), [(3, 3)], rng)
     words = str(a).split()
     words[-1] = "academic" if words[-1] == "acid" else "acid"
     # A share that is enough by itself, for its padding to be all that is wrong:
@@ -180,7 +184,7 @@ def _refused_sets() -> dict[str, list[Share | str]]:
         "a member too few": [a],
         "a member too many": [a, b, c],
         "a member twice": [a, a],
-        "a member with two values": [a, b, replace(b, value=c.value)],
+        "a member with two values": [h, i, replace(i, value=j.value)],
         "a wrong digest": [a, replace(b, value=c.value)],
     }
 
@@ -283,17 +287,12 @@ def test_phrases_and_addresses_match_go(case: dict[str, str]) -> None:
 
 
 def _standards_file(name: str, blob: str) -> Any:
-    """Read a file of test vectors, if somebody has put it in tests/vectors."""
+    """Read a file of the standards' own test vectors, as its project published it."""
     data = (VECTORS / name).read_bytes().replace(b"\r\n", b"\n")
     assert _git_hash(data) == blob, f"{name} is not the file these tests are for"
     return json.loads(data)
 
 
-@pytest.mark.skipif(
-    not (VECTORS / "slip39.json").exists(),
-    reason="tests/vectors/slip39.json is not here: vectors.json of "
-    "trezor/python-shamir-mnemonic at 1525df19df50, 22,411 bytes, MIT license",
-)
 def test_slip39_vectors() -> None:
     """Test the vectors SLIP-0039 names. Their passphrase is TREZOR.
 
@@ -314,11 +313,6 @@ def test_slip39_vectors() -> None:
                 reference.combine(shares)
 
 
-@pytest.mark.skipif(
-    not (VECTORS / "bip39.json").exists(),
-    reason="tests/vectors/bip39.json is not here: vectors.json of "
-    "trezor/python-mnemonic at b57a5ad77a98, 152,400 bytes, MIT license",
-)
 def test_bip39_vectors() -> None:
     """Test the vectors BIP-0039 names. Their passphrase is TREZOR."""
     blob = "d362a5d4eb1ba800a52aec30116915cd4576e1fd"
