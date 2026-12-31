@@ -138,7 +138,7 @@ Split a BIP39 mnemonic into multiple parts or SLIP39 shares.
 interstellar deconstruct
 ```
 
-With neither `--mnemonic` nor `--filename`, the command prompts for the mnemonic and hides what you type. The prompt reads from the terminal, so pass a file with `--filename` instead of piping it in. It reads one line and then prints how many words it read. Check that number: a 24-word mnemonic pasted as two lines is read as 12 words, and those can be a valid mnemonic of a different wallet.
+With neither `--mnemonic` nor `--filename`, the command prompts for the mnemonic and hides what you type. The prompt reads from the terminal, so pass a file with `--filename` instead of piping it in. It takes one line, and refuses a paste that has more. Then it prints how many words it read. Check that number: a terminal without bracketed paste can send the second line of a paste too late to be noticed, and the 12 words before it can be a valid mnemonic of a different wallet.
 
 **From file:**
 ```bash
@@ -210,7 +210,7 @@ Reconstruct a BIP39 mnemonic from shares or parts.
 interstellar reconstruct --address 0x...
 ```
 
-With neither `--shares` nor `--filename`, the command prompts for the shares and hides what you type. Separate shares with commas and groups with semicolons. Give each group exactly its required number of shares: two for 2-of-3, even when you have all three.
+With neither `--shares` nor `--filename`, the command prompts for the shares and hides what you type. Give them all on one line, with commas between shares and semicolons between groups. Give each group exactly its required number of shares: two for 2-of-3, even when you have all three.
 
 **From file:**
 ```bash
@@ -357,9 +357,11 @@ The CLI consists of the following modules:
   - `deconstruct`: Split mnemonics into parts/shares
   - `reconstruct`: Rebuild mnemonics from parts/shares
 
+- **`prompt.py`**: Hidden prompt that takes one line and refuses a paste with more
+
 - **`wallet.py`** / **`keccak.py`**: Ethereum address derivation in pure Python
 
-The tests are in `tests/`, one file per module. `test_compat.py` recovers shares that earlier releases made. `test_reference.py` compares the CLI with `reference.py`, which has SLIP39 and BIP39 a second time, written from the standards' texts. `test_cli_record.py` holds about 200 command lines to the exit codes, output, and prompts in `cli_record.json`.
+The tests are in `tests/`, one file per module. `test_compat.py` recovers shares that earlier releases made. `test_reference.py` compares the CLI with `reference.py`, which has SLIP39 and BIP39 a second time, written from the standards' texts. `test_prompt.py` types and pastes at the prompt in a pseudo terminal. `test_cli_record.py` holds about 200 command lines to the exit codes, output, and prompts in `cli_record.json`.
 
 ## 📖 Examples
 
