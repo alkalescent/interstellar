@@ -31,11 +31,16 @@ the packages `mnemonic` and `shamir-mnemonic` needs all of these before it merge
 - **Known Answers**: the recorded phrases, shares, keys, and addresses from other programs and from the
   standards still pass. Damaged, missing, and mixed shares are refused. Each new test is seen to fail
   once with the fault it is for.
+- **Earlier Releases**: `tests/test_compat.py` passes with its recorded shares unchanged. Every set that a
+  released version printed still joins to the same words and the same address, by option, file, and
+  prompt. These records are never regenerated, edited, or removed. A release that prints shares in a new
+  form adds its own record beside them.
 - **Recorded Inputs**: `uv.lock` pins every package by hash. The pull request names every changed test
   value, vector, and pinned package, with the reason. A test value is never changed to make a test pass.
 - **Made-Up Phrases Only**: tests, reviews, and reports never hold a phrase, share, or key in use.
 
-A version bump of either package with no change here needs the second and third points, which CI runs.
+A version bump of either package with no change here needs the second, third, and fourth points, which CI
+runs.
 
 ## Running Checks Locally
 
