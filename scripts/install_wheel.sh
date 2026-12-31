@@ -23,8 +23,9 @@ RELEASE_JSON="$DIST/release.json"
 # The caller is the first to request its version's page, after the upload, so no
 # edge holds an older copy of it. Only a 404 is retried; any other status fails
 # at once.
+# curl itself repeats a dropped connection, which --retry alone does not.
 for i in $(seq 1 $MAX_ATTEMPTS); do
-  STATUS=$(curl -sS -o "$RELEASE_JSON" -w '%{http_code}' \
+  STATUS=$(curl -sS --retry 3 --retry-all-errors -o "$RELEASE_JSON" -w '%{http_code}' \
     "https://${SITE}/pypi/${NAME}/${VERSION}/json")
   if [ "$STATUS" = 200 ]; then
     echo "Found ${NAME} ${VERSION} on attempt $i"
@@ -52,7 +53,7 @@ case "$URL" in
   *) echo "Unexpected wheel URL: $URL"; exit 1 ;;
 esac
 WHEEL="$DIST/${URL##*/}"
-curl -fsSL --retry 3 -o "$WHEEL" "$URL"
+curl -fsSL --retry 3 --retry-all-errors -o "$WHEEL" "$URL"
 echo "$SHA256  $WHEEL" | sha256sum -c -
 
 if [ "$INDEX" = pypi ]; then
