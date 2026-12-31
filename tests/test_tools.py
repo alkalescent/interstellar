@@ -46,6 +46,14 @@ class TestBIP39:
         with pytest.raises(ValueError, match="Invalid BIP39 mnemo"):
             self.bip39.deconstruct(invalid_mnemo)
 
+    @pytest.mark.parametrize(
+        "mnemo", ["", " ", " ".join(["abandon"] * 12), " ".join(["abandon"] * 11)]
+    )
+    def test_no_address_for_an_invalid_mnemo(self, mnemo: str) -> None:
+        """Test a phrase no wallet accepts gives no address, which would mislead."""
+        with pytest.raises(ValueError, match="Invalid BIP39 mnemo"):
+            self.bip39.eth(mnemo)
+
 
 class TestSLIP39:
     """Test SLIP39 mnemonic generation and validation."""
