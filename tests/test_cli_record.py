@@ -310,9 +310,8 @@ def run(row: Row, folder: Path) -> dict[str, Any]:
     stderr = io.StringIO()
     prompts: list[str] = []
 
-    def answer(prompt: str = "") -> str:
-        prompts.append(stderr.getvalue().rpartition("\n")[2] + prompt)
-        stderr.write("\n")
+    def answer() -> str:
+        prompts.append(stderr.getvalue().rpartition("\n")[2])
         typed = next(answers)
         if typed == END:
             raise EOFError
@@ -329,7 +328,7 @@ def run(row: Row, folder: Path) -> dict[str, Any]:
         contextlib.redirect_stderr(stderr),
         patch.dict(os.environ, environment),
         patch.object(sys, "excepthook"),
-        patch("getpass.getpass", answer),
+        patch("interstellar.cli.read_line", answer),
         pytest.raises(SystemExit) as stop,
     ):
         app(args=arguments, prog_name="interstellar")

@@ -7,6 +7,7 @@ from shamir_mnemonic.constants import MAX_SHARE_COUNT
 from typer.core import TyperGroup
 
 from interstellar import __version__
+from interstellar.prompt import read_line
 from interstellar.tools import BIP39, SLIP39
 
 
@@ -176,6 +177,36 @@ def _refuse_extra_args(ctx: typer.Context) -> None:
         )
 
 
+def _ask(text: str) -> str:
+    """Ask at a hidden prompt until there is an answer.
+
+    Args:
+        text: What to ask for.
+
+    Returns:
+        The answer, which is one line.
+
+    Raises:
+        typer.Abort: If the prompt is closed.
+        typer.BadParameter: If the answer has more than one line.
+    """
+    answer = ""
+    while not answer:
+        typer.echo(f"{text}: ", err=True, nl=False)
+        try:
+            answer = read_line()
+        except (EOFError, KeyboardInterrupt):
+            raise typer.Abort() from None
+        except ValueError:
+            raise typer.BadParameter(
+                "The prompt takes one line, and this input had more. Nothing was "
+                "used. Put it all on one line and paste it again."
+            ) from None
+        finally:
+            typer.echo(err=True)
+    return answer
+
+
 @app.callback()
 def main(
     show_version: Annotated[
@@ -262,9 +293,8 @@ def deconstruct(
             )
         mnemonic = "".join(mnemos)
     elif not mnemonic:
-        mnemonic = typer.prompt("BIP39 mnemonic", hide_input=True, err=True)
-        # The prompt ends at the first line break, and hidden input gives no
-        # other sign that the rest of a pasted mnemonic was left out
+        mnemonic = _ask("BIP39 mnemonic")
+        # Hidden input gives no other sign that a part of it is missing
         typer.echo(f"Read {len(mnemonic.split())} words", err=True)
     mnemonic = cli.normalize(mnemonic)
     if not mnemonic:
@@ -377,11 +407,7 @@ def reconstruct(
         share_groups = cli.get_mnemos(filename)
     elif not share_groups:
         share_groups = cli.parse_2D_list(
-            typer.prompt(
-                "Shares (commas between shares, semicolons between groups)",
-                hide_input=True,
-                err=True,
-            )
+            _ask("Shares (commas between shares, semicolons between groups)")
         )
     if not share_groups:
         raise typer.BadParameter("Shares are required")
