@@ -88,7 +88,10 @@ def send(keys: tuple[str | float, ...], script: str, *words: str, **more: str) -
     Returns:
         The script's exit code and what the terminal showed.
     """
-    termios = pytest.importorskip("termios")
+    if sys.platform == "win32":
+        pytest.skip("Windows has no pseudo terminal")
+    import termios
+
     mine, its = os.openpty()
     shown = bytearray()
     closing = threading.Event()
@@ -284,9 +287,23 @@ def test_pipe(piped: str, answer: str) -> None:
         (f"\xe0K{PHRASE}\0;x\b\r", PHRASE),
         (f"{FIRST}\r{SECOND}\r", ValueError),
         (f"{FIRST}\r\n{SECOND}", ValueError),
-        ("legal\x03", KeyboardInterrupt),
+        (f"{pasted(PHRASE)}\r", PHRASE),
+        (f"{pasted(f'{FIRST}\r{SECOND}')}\r", ValueError),
+        (f"legal\x15{PHRASE} x\x17\b\x04\r", PHRASE),
+        ("legal\x03 winner\r", KeyboardInterrupt),
+        ("\x04", EOFError),
     ],
-    ids=["line", "other keys", "lines", "Windows line break", "Ctrl-C"],
+    ids=[
+        "line",
+        "other keys",
+        "lines",
+        "Windows line break",
+        "marked",
+        "marked lines",
+        "corrections",
+        "Ctrl-C",
+        "Ctrl-D",
+    ],
 )
 def test_windows(
     monkeypatch: pytest.MonkeyPatch, keys: str, answer: str | type[BaseException]
