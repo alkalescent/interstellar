@@ -116,6 +116,7 @@ dependencies = [
 dev = [
     { name = "nuitka", extra = ["onefile"] },
     { name = "ordered-set" },
+    { name = "packaging" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
@@ -135,6 +136,7 @@ requires-dist = [
 dev = [
     { name = "nuitka", extras = ["onefile"], specifier = "==4.4.4" },
     { name = "ordered-set" },
+    { name = "packaging" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },

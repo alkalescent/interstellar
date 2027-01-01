@@ -14,7 +14,9 @@ make type      # ty check src tests
 make cov       # pytest with coverage (threshold enforced)
 ```
 
-The coverage minimum is 90%. Write a test to hold a behavior, never only to raise the number. Once a month, remove code that nothing uses, together with the tests that only hold it. Never prune `tests/test_compat.py` or the recorded shares of earlier releases.
+The coverage minimum is 90%. Write a test to hold a behavior, never only to raise the number.
+
+Code that a person wrote stays, even when nothing calls it, and so do its tests. Commit `bdec640e8` is the last one before agents wrote code here, so everything in it is a person's. Once a month, remove code that an agent wrote and nothing uses, together with the tests that only hold it. Never prune `tests/test_compat.py` or the recorded shares of earlier releases.
 
 ## Sensitive Changes
 
