@@ -345,6 +345,12 @@ make cov
 - Shares made here hold the mnemonic's BIP39 entropy. A wallet that supports SLIP39, such as a hardware wallet, uses the secret in the shares [as its BIP32 seed](https://github.com/satoshilabs/slips/blob/master/slip-0039.md#specification-for-backing-up-bip-0032-hierarchical-deterministic-wallets), so these shares open a different, empty wallet there. Recover them with this tool and enter the mnemonic instead. Shares made by such a wallet recover here to the mnemonic of a different wallet with no error, even without a passphrase, so never replace them with that mnemonic
 - This tool is for educational and personal use only
 
+### Quantum Computers
+
+- **Shares.** No known quantum algorithm breaks the split. Whoever has one half of a 24-word mnemonic still has to find the other 128 bits: about 2^128 guesses, or about 2^64 steps with Grover's algorithm, one after another on each quantum computer
+- **Published Keys.** A large enough quantum computer could find the private key behind any public key that others can see. In Bitcoin these are Taproot (`bc1p`) outputs, addresses that hold coins after they have been spent from, payments waiting for confirmation, and extended public keys given to a service. An Ethereum account shows its key with its first transaction. Splitting a mnemonic does not protect those coins
+- **New Address Types.** Drafts such as [BIP 360](https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki) would add Bitcoin outputs that hide the public key while coins are unspent. It leaves BIP39 mnemonics as they are, so a mnemonic restored here stays valid. No such draft is active as of January 2027
+
 ## 🏗️ Architecture
 
 The CLI consists of the following modules:
