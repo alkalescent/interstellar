@@ -19,6 +19,9 @@ SITE_PACKAGES=$(uv run --locked python -c "import sysconfig; print(sysconfig.get
 # flag, which breaks `interstellar deconstruct -m <mnemonic>`, the documented
 # short form of --mnemonic. The guard protects against a compiled binary
 # re-invoking itself as an interpreter, which this CLI never does.
+# Nuitka would also fetch two programs without a checksum and run them in the
+# build: ccache on macOS and Dependency Walker on Windows. The last two options
+# keep it to the programs of uv.lock and of the machine.
 uv run --locked python -m nuitka \
   --mode="${MODE}" \
   --output-filename="${NAME}" \
@@ -32,7 +35,8 @@ uv run --locked python -m nuitka \
   --lto=no \
   --report=nuitka-report.xml \
   --remove-output \
-  --assume-yes-for-downloads \
+  --disable-cache=ccache \
+  --experimental=force-dependencies-pefile \
   "src/${NAME//-/_}/cli.py"
 
 # The licenses go into the folder, or beside a portable file
