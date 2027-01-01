@@ -52,7 +52,7 @@ interstellar = "interstellar.cli:app"
 # `make lint` checks, a new ty can report new findings, and a new nuitka builds
 # the release's binaries, so each arrives as its own update instead of riding
 # along with a lock refresh.
-dev = ["pytest", "pytest-xdist", "pytest-cov", "nuitka[onefile]==4.4.3", "ordered-set", "ruff==0.17.8", "packaging", "qrcode[pil]", "ty==1.5.0"]
+dev = ["pytest", "pytest-xdist", "pytest-cov", "nuitka[onefile]==4.4.4", "ordered-set", "ruff==0.17.8", "packaging", "qrcode[pil]", "ty==1.5.0"]
 
 [tool.uv]
 # uv resolves to versions that have been out for at least 7 days, so a lock
