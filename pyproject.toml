@@ -19,6 +19,7 @@ classifiers = [
     "Topic :: Security :: Cryptography",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
     "mnemonic>=0.21",

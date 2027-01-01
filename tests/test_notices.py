@@ -45,7 +45,8 @@ class TestNotices:
         assert "Permission is hereby granted, free of charge" in text
         assert "Copyright 2014 Pallets" in text
         assert "PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2" in text
-        assert "Zstandard" not in text
+        # Python holds zstd from 3.14 on
+        assert ("For Zstandard software" in text) == (sys.version_info >= (3, 14))
 
     def test_portable_file(self, tmp_path: Path) -> None:
         """Test a portable file's notices hold the license of what unpacks it."""
@@ -53,6 +54,16 @@ class TestNotices:
 
         assert result.returncode == 0, result.stderr
         assert "For Zstandard software" in text
+
+    def test_python_pages(self) -> None:
+        """Test each Python version's page holds its texts, and links to none."""
+        pages = sorted((SCRIPT.parents[1] / "licenses").glob("python-*.rst"))
+
+        assert pages
+        for page in pages:
+            text = page.read_text(encoding="utf-8")
+            assert "include::" not in text
+            assert "Thai Open Source Software Center" in text
 
     def test_package_without_license(self, tmp_path: Path) -> None:
         """Test a package that ships no license file stops the build."""
