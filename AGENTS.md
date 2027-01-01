@@ -14,6 +14,8 @@ make type      # ty check src tests
 make cov       # pytest with coverage (threshold enforced)
 ```
 
+The coverage minimum is 90%. Write a test to hold a behavior, never only to raise the number. Once a month, remove code that nothing uses, together with the tests that only hold it. Never prune `tests/test_compat.py` or the recorded shares of earlier releases.
+
 ## Sensitive Changes
 
 A fault in how phrases, shares, keys, or addresses are made or read can lose somebody's money without
