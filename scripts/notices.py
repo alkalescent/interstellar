@@ -12,8 +12,9 @@ import xml.etree.ElementTree as ET
 from importlib.metadata import distribution
 from pathlib import Path
 
-# Holds Doc/license.rst of CPython's source, one file for each minor version,
-# and one file for each native library that needs a text of its own
+# Holds Doc/license.rst of CPython's source, one file for each minor version, with
+# the texts that the page only links to (`literalinclude`), and one file for each
+# native library that needs a text of its own
 LICENSES = Path(__file__).resolve().parents[1] / "licenses"
 
 # typer's copy of Click has its license beside the code, not in .dist-info
@@ -69,8 +70,9 @@ def notices(report: Path) -> str:
             sys.exit(f"No license text for {library}")
         texts[name] = file.read_text(encoding="utf-8")
 
-    if root.get("mode") == "onefile":
-        # A portable file unpacks itself with the zstd code that Nuitka carries
+    if root.get("mode") == "onefile" or sys.version_info >= (3, 14):
+        # A portable file unpacks itself with the zstd code that Nuitka carries,
+        # and Python 3.14 and later hold zstd themselves
         zstd = "nuitka/build/inline_copy/zstd/LICENSE.txt"
         texts["Zstandard"] = (
             distribution("nuitka").locate_file(zstd).read_text(encoding="utf-8")
