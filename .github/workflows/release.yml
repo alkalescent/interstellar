@@ -265,11 +265,11 @@ jobs:
         subject-checksums: release-assets/SHA256SUMS
     
     - name: Create Release
-      uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
-      with:
-        tag_name: ${{ needs.version.outputs.tag_name }}
-        files: release-assets/*
-        body: |
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_REPO: ${{ github.repository }}
+        TAG: ${{ needs.version.outputs.tag_name }}
+        NOTES: |
           ## 📦 Binary Options
           
           | Variant | Description |
@@ -280,9 +280,9 @@ jobs:
           Verify a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> -R ${{ github.repository }}`.
           
           The licenses of the software inside are in `cli.dist/THIRD_PARTY_NOTICES.txt` and, for a portable file, in the `.licenses.txt` next to it.
-        generate_release_notes: true
-        draft: false
-        prerelease: false
+      run: |
+        gh release create "$TAG" release-assets/* --verify-tag \
+          --title "$TAG" --notes "$NOTES" --generate-notes
 
   smoke-pypi:
     name: Smoke PyPI
