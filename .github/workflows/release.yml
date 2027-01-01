@@ -280,9 +280,16 @@ jobs:
           Verify a download with `sha256sum -c SHA256SUMS --ignore-missing` or `gh attestation verify <file> -R ${{ github.repository }}`.
           
           The licenses of the software inside are in `cli.dist/THIRD_PARTY_NOTICES.txt` and, for a portable file, in the `.licenses.txt` next to it.
+      # A second run of this job finds the release, or the draft that a canceled
+      # upload left: it gets the new files, and a draft is published
       run: |
-        gh release create "$TAG" release-assets/* --verify-tag \
-          --title "$TAG" --notes "$NOTES" --generate-notes
+        if gh release view "$TAG" > /dev/null; then
+          gh release upload "$TAG" release-assets/* --clobber
+          gh release edit "$TAG" --draft=false
+        else
+          gh release create "$TAG" release-assets/* --verify-tag \
+            --title "$TAG" --notes "$NOTES" --generate-notes
+        fi
 
   smoke-pypi:
     name: Smoke PyPI
