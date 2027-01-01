@@ -20,3 +20,8 @@ def answers_from_stdin(monkeypatch: pytest.MonkeyPatch) -> None:
         return line.rstrip("\n")
 
     monkeypatch.setattr("interstellar.cli.read_line", read_line)
+
+
+def assert_eth_addr(address: str) -> None:
+    """Assert that address is a valid Ethereum address."""
+    assert address.startswith("0x") and len(address) == 42

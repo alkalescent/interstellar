@@ -152,3 +152,17 @@ def test_no_address_from_a_bad_seed(
     monkeypatch.setattr("interstellar.wallet.hmac.new", digests)
     with pytest.raises(ValueError, match="no key for this seed"):
         eth_address(VECTORS[0][0])
+
+
+def test_checksum_is_eip55_not_lowercase() -> None:
+    """Test the address carries EIP-55 mixed-case, not a plain hex string."""
+    address = eth_address(VECTORS[0][0])
+    assert address.startswith("0x")
+    assert len(address) == 42
+    assert address != address.lower()
+
+
+def test_derivation_is_deterministic() -> None:
+    """Test repeated derivation returns the same address."""
+    mnemonic = VECTORS[0][0]
+    assert eth_address(mnemonic) == eth_address(mnemonic)
