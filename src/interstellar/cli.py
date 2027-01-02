@@ -458,6 +458,16 @@ def reconstruct(
             "The parts do not form a BIP39 mnemonic: "
             "check each word and the number of parts"
         ) from None
+    # One half twice joins into a valid mnemonic of another wallet. A mnemonic
+    # whose own halves are the same looks no different, so --address decides
+    if not address and len(set(reconstructed_parts)) < len(reconstructed_parts):
+        unit = "groups" if standard.upper() == "SLIP39" else "parts"
+        raise typer.BadParameter(
+            f"Both {unit} hold the same half of the mnemonic, so the other half "
+            "is missing. Give each half once, in the original order. If the two "
+            "halves of your mnemonic are the same words, pass --address to "
+            "confirm it."
+        )
     # A split drops the mnemonic's own checksum, so only the address can show
     # that groups or parts are missing or swapped
     eth_addr = cli.bip39.eth(reconstructed)

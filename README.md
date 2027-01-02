@@ -229,7 +229,7 @@ interstellar reconstruct --shares "group1_share1,group1_share2;group2_share1,gro
 - `--digits`: Input is in numeric format (default: `false`)
 - `--address`: The full mnemonic's address, which `deconstruct` prints (default: empty, no check)
 
-Groups and parts must all be there, in their original order. Swapped ones, or one half by itself, still form a valid mnemonic of a different wallet, and so does a 12-word part with a mistyped word one time in 16. Pass `--address` to make the command fail when the recovered mnemonic derives a different address. Without it, the command prints a warning to stderr.
+Groups and parts must all be there, in their original order. Swapped ones, or one half by itself, still form a valid mnemonic of a different wallet, and so does a 12-word part with a mistyped word one time in 16. The same half given twice is refused, unless `--address` confirms a mnemonic whose two halves are the same words. Pass `--address` to make the command fail when the recovered mnemonic derives a different address. Without it, the command prints a warning to stderr.
 
 **Output Format (JSON):**
 ```json

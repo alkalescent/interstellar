@@ -15,7 +15,7 @@ from conftest import SPLIT_PARTS, WORDS_24, assert_eth_addr
 from mnemonic import Mnemonic
 from packaging.version import parse as parse_version
 from shamir_mnemonic import generate_mnemonics
-from test_compat import ADDRESS, MNEMONIC
+from test_compat import ADDRESS, ADDRESS_24, MNEMONIC, MNEMONIC_24
 from typer.testing import CliRunner
 
 import interstellar
@@ -448,6 +448,55 @@ class TestReconstruct:
 
         assert result.exit_code == 2
         assert "does not derive --address" in plain_output(result)
+
+    @pytest.mark.parametrize("kind", ["group", "other split", "part", "digits"])
+    def test_same_half_twice(self, kind: str) -> None:
+        """Test one half given twice is refused, and no mnemonic is printed.
+
+        The join would be a valid mnemonic of another wallet. The half can come
+        as the same group, as a second set of shares of that half, or as the
+        same BIP39 part, in words or digits.
+        """
+        half = self.bip39.deconstruct(self.mnemo_24, SPLIT_PARTS)[0]
+        args = ["reconstruct"]
+        if kind in ("group", "other split"):
+            sets = [self.slip39.deconstruct(half, required=2, total=3)[:2]]
+            sets.append(sets[0] if kind == "group" else self.slip39.deconstruct(half))
+            shares = ";".join(",".join(shares[:2]) for shares in sets)
+        else:
+            shares = f"{half},{half}"
+            args += ["--standard", "BIP39"]
+            if kind == "digits":
+                numbers = " ".join(str(self.bip39.map[w]) for w in half.split())
+                shares = f"{numbers},{numbers}"
+                args.append("--digits")
+
+        result = runner.invoke(app, [*args, "--shares", shares])
+
+        assert result.exit_code == 2
+        assert result.stdout == ""
+        assert "the same half of the mnemonic" in plain_output(result)
+        assert half not in plain_output(result)
+        assert self.bip39.reconstruct([half, half]) not in plain_output(result)
+
+    @pytest.mark.parametrize("standard", ["SLIP39", "BIP39"])
+    def test_equal_halves_need_the_address(self, standard: str) -> None:
+        """Test a mnemonic whose halves are the same words joins with --address."""
+        deconstructed = runner.invoke(
+            app, ["deconstruct", "--mnemonic", MNEMONIC_24, "--standard", standard]
+        )
+        output = assert_success_with_json(deconstructed)
+        if standard == "SLIP39":
+            shares = ";".join(",".join(group[:2]) for group in output["shares"])
+        else:
+            shares = ",".join(part["mnemonic"] for part in output)
+        args = ["reconstruct", "--standard", standard, "--shares", shares]
+
+        assert runner.invoke(app, args).exit_code == 2
+        result = runner.invoke(app, [*args, "--address", ADDRESS_24])
+
+        assert assert_success_with_json(result)["mnemonic"] == MNEMONIC_24
+        assert result.stderr == ""
 
     def test_invalid_standard(self) -> None:
         """Test reconstruction with invalid standard."""
