@@ -229,7 +229,7 @@ interstellar reconstruct --shares "group1_share1,group1_share2;group2_share1,gro
 - `--digits`: Input is in numeric format (default: `false`)
 - `--address`: The full mnemonic's address, which `deconstruct` prints (default: empty, no check)
 
-Groups and parts must all be there, in their original order. Swapped ones, or one half by itself, still form a valid mnemonic of a different wallet, and so does a 12-word part with a mistyped word one time in 16. Pass `--address` to make the command fail when the recovered mnemonic derives a different address. Without it, the command prints a warning to stderr.
+Groups and parts must all be there, in their original order. Swapped ones, or one half by itself, still form a valid mnemonic of a different wallet, and so does a 12-word part with a mistyped word one time in 16. The same half given twice is refused, unless `--address` confirms a mnemonic whose two halves are the same words. Pass `--address` to make the command fail when the recovered mnemonic derives a different address. Without it, the command prints a warning to stderr.
 
 **Output Format (JSON):**
 ```json
@@ -340,6 +340,8 @@ make cov
 - Use the digit format for metal plate backups or other durable storage
 - Always verify reconstructed mnemonics match the original, for example with `reconstruct --address`
 - Give mnemonics and shares at the prompt or with `--filename`: `--mnemonic` and `--shares` save them in shell history and show them in the process list
+- A mnemonic or share that you copy stays on the clipboard until something else is copied. Clipboard managers keep a history of it, and a clipboard shared between devices sends it to them. Turn both off before you copy, and copy something else afterward
+- The commands print their result in the terminal, where it stays in the scrollback, and a terminal that logs its sessions writes it to disk. Clear the scrollback or close the window once you have written the result down
 - Delete every file that held a mnemonic or shares once you are done. A deleted file can stay recoverable on a disk, while Tails [clears everything at shutdown](https://tails.net/about/index.en.html)
 - Passphrases are unsupported. SLIP39 shares made with a passphrase in another tool, such as a hardware wallet, recover to a different mnemonic here with no error, and `eth_addr` is always derived without a BIP39 passphrase
 - Shares made here hold the mnemonic's BIP39 entropy. A wallet that supports SLIP39, such as a hardware wallet, uses the secret in the shares [as its BIP32 seed](https://github.com/satoshilabs/slips/blob/master/slip-0039.md#specification-for-backing-up-bip-0032-hierarchical-deterministic-wallets), so these shares open a different, empty wallet there. Recover them with this tool and enter the mnemonic instead. Shares made by such a wallet recover here to the mnemonic of a different wallet with no error, even without a passphrase, so never replace them with that mnemonic

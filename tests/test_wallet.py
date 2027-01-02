@@ -12,7 +12,7 @@ import hmac
 
 import pytest
 
-from interstellar.wallet import _N, _derive_child, _multiply, eth_address
+from interstellar.wallet import _N, _P, _add, _derive_child, _multiply, eth_address
 
 # BIP39 test mnemonics paired with the first address on m/44'/60'/0'/0/0.
 VECTORS = [
@@ -101,6 +101,16 @@ def test_scalar_multiplication_vectors() -> None:
     """Test point arithmetic against published multiples of the generator."""
     assert _multiply(1) == GENERATOR
     assert _multiply(2) == DOUBLE_GENERATOR
+
+
+def test_opposite_points_sum_to_infinity() -> None:
+    """Test a point plus its negative is the point at infinity, which is no key."""
+    x, y = GENERATOR
+    assert _add(GENERATOR, (x, _P - y)) is None
+    assert _add(None, GENERATOR) == _add(GENERATOR, None) == GENERATOR
+    assert _multiply(_N - 1) == (x, _P - y)
+    with pytest.raises(ValueError, match="point at infinity"):
+        _multiply(_N)
 
 
 def test_passphrase_changes_address() -> None:

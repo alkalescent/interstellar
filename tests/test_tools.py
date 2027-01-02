@@ -114,6 +114,30 @@ class TestSLIP39:
         words = mnemo.split()
         assert len(words) == word_count
 
+    @pytest.mark.parametrize(
+        "mnemo", ["", "legal", " ".join(["abandon"] * 12), "notaword " * 12]
+    )
+    def test_no_shares_of_an_invalid_mnemo(self, mnemo: str) -> None:
+        """Test a phrase no wallet accepts is not split into shares."""
+        with pytest.raises(ValueError, match="Invalid BIP39 mnemo"):
+            self.slip39.deconstruct(mnemo)
+
+    def test_every_split_is_new(self) -> None:
+        """Test two splits of one mnemonic have no share in common."""
+        mnemo = self.bip39.generate(WORDS_12)
+        first, second = (set(self.slip39.deconstruct(mnemo)) for _ in range(2))
+        assert len(first) == len(second) == SHARES_TOTAL
+        assert first.isdisjoint(second)
+
+    def test_generated_mnemonics_differ(self) -> None:
+        """Test generate draws a new secret on every call."""
+        # Two shares of one secret would differ too, by their random identifiers
+        secrets = {
+            self.slip39.reconstruct([self.slip39.generate(WORDS_20)]) for _ in range(2)
+        }
+        assert len(secrets) == 2
+        assert self.bip39.generate(WORDS_12) != self.bip39.generate(WORDS_12)
+
     def test_share_combos(self) -> None:
         """Test reconstruction with different share combinations."""
         mnemo = self.bip39.generate(WORDS_24)

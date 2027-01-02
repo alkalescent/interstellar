@@ -38,7 +38,10 @@ the packages `mnemonic` and `shamir-mnemonic` needs all of these before it merge
 - **Earlier Releases**: `tests/test_compat.py` passes with its recorded shares unchanged. Every set that a
   released version printed still joins to the same words and the same address, by option, file, and
   prompt. These records are never regenerated, edited, or removed. A release that prints shares in a new
-  form adds its own record beside them.
+  form adds its own record beside them. The test joins them without `--address`, so a version that
+  asks for `--address` before it joins two halves fails it. One half given twice is refused, and a
+  24-word mnemonic whose own halves are the same words, as BIP39's 24-word test vectors are, joins
+  with `--address`.
 - **Recorded Inputs**: `uv.lock` pins every package by hash. The pull request names every changed test
   value, vector, and pinned package, with the reason. A test value is never changed to make a test pass.
 - **Made-Up Phrases Only**: tests, reviews, and reports never hold a phrase, share, or key in use.
